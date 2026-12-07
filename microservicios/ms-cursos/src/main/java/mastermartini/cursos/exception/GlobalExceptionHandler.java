@@ -15,6 +15,9 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import mastermartini.cursos.dto.ErrorResponse;
@@ -36,6 +39,34 @@ public class GlobalExceptionHandler {
             MissingServletRequestParameterException.class })
     public ResponseEntity<ErrorResponse> manejarPeticionInvalida(Exception ex) {
         return responder(HttpStatus.BAD_REQUEST, "Petición inválida: revise el JSON o los parámetros", null);
+    }
+
+    @ExceptionHandler({ MissingServletRequestPartException.class, ArchivoInvalidoException.class })
+    public ResponseEntity<ErrorResponse> manejarArchivoInvalido(Exception ex) {
+        String mensaje = ex instanceof ArchivoInvalidoException ? ex.getMessage() : "Falta el archivo (campo 'archivo')";
+        return responder(HttpStatus.BAD_REQUEST, mensaje, null);
+    }
+
+    @ExceptionHandler(TipoArchivoNoPermitidoException.class)
+    public ResponseEntity<ErrorResponse> manejarTipoNoPermitido(TipoArchivoNoPermitidoException ex) {
+        return responder(HttpStatus.UNSUPPORTED_MEDIA_TYPE, ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(ArchivoMuyGrandeException.class)
+    public ResponseEntity<ErrorResponse> manejarArchivoMuyGrande(ArchivoMuyGrandeException ex) {
+        return responder(HttpStatus.CONTENT_TOO_LARGE, ex.getMessage(), null);
+    }
+
+    /** Lo lanza Spring antes del controlador cuando se pasa de spring.servlet.multipart.max-file-size. */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> manejarSubidaMuyGrande(MaxUploadSizeExceededException ex) {
+        return responder(HttpStatus.CONTENT_TOO_LARGE, "El archivo supera el máximo permitido (imágenes 10 MB, videos 100 MB)", null);
+    }
+
+    /** Petición que no es multipart en POST /api/media. */
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<ErrorResponse> manejarMultipart(MultipartException ex) {
+        return responder(HttpStatus.BAD_REQUEST, "La petición debe ser multipart/form-data con el campo 'archivo'", null);
     }
 
     @ExceptionHandler(MissingRequestHeaderException.class)
