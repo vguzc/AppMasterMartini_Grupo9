@@ -203,9 +203,9 @@ microservicios/
 |---|---|---|
 | GET | `/api/recetas` · `/api/recetas?categoria=Gelato` | Lista y filtro del Recetario Martini |
 | GET | `/api/recetas/{id}` | Detalle |
-| POST | `/api/recetas` | Publicar receta |
-| PUT | `/api/recetas/{id}` | Editar receta |
-| DELETE | `/api/recetas/{id}` | Eliminar receta |
+| POST | `/api/recetas` + cabecera `X-Usuario-Id` | Publicar receta (oficial si es CHEF o ADMIN) |
+| PUT | `/api/recetas/{id}` + cabecera `X-Usuario-Id` | Editar receta (autor o ADMIN) |
+| DELETE | `/api/recetas/{id}` + cabecera `X-Usuario-Id` | Eliminar receta (autor o ADMIN) |
 
 ### Microservicio `ms-cursos` (puerto 8083)
 Guarda el catálogo de cursos (7 cursos en 2–3 módulos cada uno, 38 lecciones con objetivo, insumos Martini, paso a paso y errores comunes, y un quiz final de 5 preguntas por curso) y las inscripciones con su progreso, así el avance se mantiene al cerrar la app. Un curso se termina al completar todas sus lecciones **y aprobar el quiz (≥ 60%)**; la corrección se hace en el servidor. La app usa el id del usuario logueado (guardado en DataStore); un invitado ve el catálogo, pero para inscribirse se le pide iniciar sesión. Sin ms-cursos encendido, la pantalla de cursos muestra el error con "Reintentar".

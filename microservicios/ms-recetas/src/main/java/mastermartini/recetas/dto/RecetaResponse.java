@@ -24,6 +24,7 @@ public class RecetaResponse {
     private String productoMartini;
     private String autorNombre;
     private Long autorId;
+    private boolean oficial;
     private LocalDateTime fechaCreacion;
     private LocalDateTime fechaActualizacion;
 
@@ -32,7 +33,7 @@ public class RecetaResponse {
                 r.getId(), r.getTitulo(), r.getDescripcion(), r.getCategoria(),
                 r.getPorciones(), r.getTiempoMinutos(), r.getDificultad(),
                 r.getIngredientes(), r.getPasos(), r.getProductoMartini(),
-                r.getAutorNombre(), r.getAutorId(),
+                r.getAutorNombre(), r.getAutorId(), r.isOficial(),
                 r.getFechaCreacion(), r.getFechaActualizacion());
     }
 }

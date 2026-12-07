@@ -6,18 +6,27 @@ import java.util.List;
 
 import org.springframework.stereotype.Service;
 
+import mastermartini.recetas.cliente.UsuariosCliente;
 import mastermartini.recetas.dto.RecetaRequest;
 import mastermartini.recetas.dto.RecetaResponse;
+import mastermartini.recetas.dto.UsuarioRemoto;
+import mastermartini.recetas.exception.AccesoDenegadoException;
 import mastermartini.recetas.exception.RecursoNoEncontradoException;
 import mastermartini.recetas.model.Receta;
+import mastermartini.recetas.model.Rol;
 import mastermartini.recetas.repository.RecetaRepository;
 import lombok.RequiredArgsConstructor;
 
+/**
+ * Permisos (M16): cualquier usuario registrado crea; CHEF y ADMIN publican recetas oficiales.
+ * Editar y eliminar: el autor o un ADMIN. El rol se consulta a ms-usuarios en cada escritura.
+ */
 @Service
 @RequiredArgsConstructor
 public class RecetaService {
 
     private final RecetaRepository repo;
+    private final UsuariosCliente usuarios;
 
     public List<RecetaResponse> listar(String categoria) {
         List<Receta> recetas = (categoria == null || categoria.isBlank())
@@ -30,25 +39,40 @@ public class RecetaService {
         return RecetaResponse.desde(buscar(id));
     }
 
-    public RecetaResponse crear(RecetaRequest req) {
+    public RecetaResponse crear(RecetaRequest req, Long usuarioId) {
+        UsuarioRemoto autor = usuarios.obtener(usuarioId);
         Receta receta = new Receta();
         copiarDatos(req, receta);
+        receta.setAutorId(autor.id());
+        receta.setAutorNombre(autor.nombre());
+        receta.setOficial(autor.rol().publicaOficial());
         LocalDateTime ahora = ahora();
         receta.setFechaCreacion(ahora);
         receta.setFechaActualizacion(ahora);
         return RecetaResponse.desde(repo.save(receta));
     }
 
-    public RecetaResponse actualizar(Long id, RecetaRequest req) {
+    /** Cambia solo el contenido: autor y oficial se mantienen aunque edite un ADMIN. */
+    public RecetaResponse actualizar(Long id, RecetaRequest req, Long usuarioId) {
         Receta receta = buscar(id);
+        exigirAutorOAdmin(receta, usuarioId, "editar");
         copiarDatos(req, receta);
         receta.setFechaActualizacion(ahora());
         return RecetaResponse.desde(repo.save(receta));
     }
 
-    public void eliminar(Long id) {
+    public void eliminar(Long id, Long usuarioId) {
         Receta receta = buscar(id);
+        exigirAutorOAdmin(receta, usuarioId, "eliminar");
         repo.delete(receta);
+    }
+
+    private void exigirAutorOAdmin(Receta receta, Long usuarioId, String accion) {
+        UsuarioRemoto usuario = usuarios.obtener(usuarioId);
+        boolean esAutor = usuario.id().equals(receta.getAutorId());
+        if (!esAutor && usuario.rol() != Rol.ADMIN) {
+            throw new AccesoDenegadoException("Solo el autor o un administrador puede " + accion + " esta receta");
+        }
     }
 
     private Receta buscar(Long id) {
@@ -66,8 +90,6 @@ public class RecetaService {
         receta.setIngredientes(req.getIngredientes());
         receta.setPasos(req.getPasos());
         receta.setProductoMartini(req.getProductoMartini());
-        receta.setAutorNombre(req.getAutorNombre());
-        receta.setAutorId(req.getAutorId());
     }
 
     private LocalDateTime ahora() {

@@ -53,6 +53,10 @@ public class Receta {
 
     private Long autorId;
 
+    /** true si la publicó un CHEF o ADMIN (sello Martini); false si es de la comunidad. */
+    @Column(nullable = false)
+    private boolean oficial;
+
     @Column(nullable = false)
     private LocalDateTime fechaCreacion;
 

@@ -32,6 +32,14 @@
         {
             "key": "codigoRecuperacion",
             "value": ""
+        },
+        {
+            "key": "clienteId",
+            "value": ""
+        },
+        {
+            "key": "recetaId",
+            "value": ""
         }
     ],
     "item": [
@@ -262,7 +270,7 @@
                     }
                 },
                 {
-                    "name": "Login demo (200)",
+                    "name": "Login demo (200, guarda clienteId)",
                     "request": {
                         "method": "POST",
                         "header": [
@@ -290,8 +298,21 @@
                                     "language": "json"
                                 }
                             }
+                        },
+                        "description": "Guarda el id de demo (CLIENTE) en la variable clienteId (lo usan las escrituras de ms-recetas)."
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"200 con rol CLIENTE\", () => pm.response.to.have.status(200));",
+                                    "pm.collectionVariables.set(\"clienteId\", pm.response.json().id);"
+                                ]
+                            }
                         }
-                    }
+                    ]
                 },
                 {
                     "name": "Login clave incorrecta (401)",
@@ -885,7 +906,108 @@
                     }
                 },
                 {
-                    "name": "Crear receta (201)",
+                    "name": "Crear receta como cliente (201, oficial=false)",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"201 receta de la comunidad\", () => {",
+                                    "    pm.response.to.have.status(201);",
+                                    "    pm.expect(pm.response.json().oficial).to.eql(false);",
+                                    "});",
+                                    "pm.collectionVariables.set(\"recetaId\", pm.response.json().id);"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{clienteId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseRecetas}}/api/recetas",
+                            "host": [
+                                "{{baseRecetas}}"
+                            ],
+                            "path": [
+                                "api",
+                                "recetas"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"titulo\": \"Macarons de chocolate blanco y maracuyá\",\n  \"descripcion\": \"Macarons con ganache de chocolate blanco y maracuyá.\",\n  \"categoria\": \"Pastelería\",\n  \"porciones\": 24,\n  \"tiempoMinutos\": 150,\n  \"dificultad\": \"Avanzada\",\n  \"ingredientes\": \"150 g de harina de almendra\\n150 g de azúcar flor\\n110 g de claras\\n200 g de chocolate blanco Ariba\",\n  \"pasos\": \"Tamizar la almendra con el azúcar flor.\\nPreparar un merengue italiano.\\nMacaronar y formar las tapas.\\nHornear a 150 °C por 14 minutos.\",\n  \"productoMartini\": \"Ariba\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "description": "Antes: ejecutar Login demo, Login chef y Login admin en ms-usuarios (guardan clienteId, chefId y adminId). ms-usuarios debe estar encendido. autorId, autorNombre y oficial los fija el servidor; guarda el id creado en recetaId."
+                    }
+                },
+                {
+                    "name": "Crear receta como chef (201, oficial=true)",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"201 receta oficial\", () => {",
+                                    "    pm.response.to.have.status(201);",
+                                    "    pm.expect(pm.response.json().oficial).to.eql(true);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{chefId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseRecetas}}/api/recetas",
+                            "host": [
+                                "{{baseRecetas}}"
+                            ],
+                            "path": [
+                                "api",
+                                "recetas"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"titulo\": \"Tarta de chocolate amargo y avellana\",\n  \"descripcion\": \"Macarons con ganache de chocolate blanco y maracuyá.\",\n  \"categoria\": \"Pastelería\",\n  \"porciones\": 24,\n  \"tiempoMinutos\": 150,\n  \"dificultad\": \"Avanzada\",\n  \"ingredientes\": \"150 g de harina de almendra\\n150 g de azúcar flor\\n110 g de claras\\n200 g de chocolate blanco Ariba\",\n  \"pasos\": \"Tamizar la almendra con el azúcar flor.\\nPreparar un merengue italiano.\\nMacaronar y formar las tapas.\\nHornear a 150 °C por 14 minutos.\",\n  \"productoMartini\": \"Caravella\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "description": "Un CHEF o ADMIN publica recetas oficiales."
+                    }
+                },
+                {
+                    "name": "Crear receta sin cabecera X-Usuario-Id (401)",
                     "request": {
                         "method": "POST",
                         "header": [
@@ -906,7 +1028,42 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n  \"titulo\": \"Macarons de chocolate blanco y maracuyá\",\n  \"descripcion\": \"Macarons con ganache de chocolate blanco y maracuyá.\",\n  \"categoria\": \"Pastelería\",\n  \"porciones\": 24,\n  \"tiempoMinutos\": 150,\n  \"dificultad\": \"Avanzada\",\n  \"ingredientes\": \"150 g de harina de almendra\\n150 g de azúcar flor\\n110 g de claras\\n200 g de chocolate blanco Ariba\",\n  \"pasos\": \"Tamizar la almendra con el azúcar flor.\\nPreparar un merengue italiano.\\nMacaronar y formar las tapas.\\nHornear a 150 °C por 14 minutos.\",\n  \"productoMartini\": \"Ariba\",\n  \"autorNombre\": \"Demo Martini\",\n  \"autorId\": 3\n}",
+                            "raw": "{\n  \"titulo\": \"Macarons de chocolate blanco y maracuyá\",\n  \"descripcion\": \"Macarons con ganache de chocolate blanco y maracuyá.\",\n  \"categoria\": \"Pastelería\",\n  \"porciones\": 24,\n  \"tiempoMinutos\": 150,\n  \"dificultad\": \"Avanzada\",\n  \"ingredientes\": \"150 g de harina de almendra\\n150 g de azúcar flor\\n110 g de claras\\n200 g de chocolate blanco Ariba\",\n  \"pasos\": \"Tamizar la almendra con el azúcar flor.\\nPreparar un merengue italiano.\\nMacaronar y formar las tapas.\\nHornear a 150 °C por 14 minutos.\",\n  \"productoMartini\": \"Ariba\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Crear receta con usuario inexistente (403)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "999999"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseRecetas}}/api/recetas",
+                            "host": [
+                                "{{baseRecetas}}"
+                            ],
+                            "path": [
+                                "api",
+                                "recetas"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"titulo\": \"Macarons de chocolate blanco y maracuyá\",\n  \"descripcion\": \"Macarons con ganache de chocolate blanco y maracuyá.\",\n  \"categoria\": \"Pastelería\",\n  \"porciones\": 24,\n  \"tiempoMinutos\": 150,\n  \"dificultad\": \"Avanzada\",\n  \"ingredientes\": \"150 g de harina de almendra\\n150 g de azúcar flor\\n110 g de claras\\n200 g de chocolate blanco Ariba\",\n  \"pasos\": \"Tamizar la almendra con el azúcar flor.\\nPreparar un merengue italiano.\\nMacaronar y formar las tapas.\\nHornear a 150 °C por 14 minutos.\",\n  \"productoMartini\": \"Ariba\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -923,6 +1080,10 @@
                             {
                                 "key": "Content-Type",
                                 "value": "application/json"
+                            },
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{clienteId}}"
                             }
                         ],
                         "url": {
@@ -947,55 +1108,166 @@
                     }
                 },
                 {
-                    "name": "Actualizar receta",
+                    "name": "Actualizar receta propia (200)",
                     "request": {
                         "method": "PUT",
                         "header": [
                             {
                                 "key": "Content-Type",
                                 "value": "application/json"
+                            },
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{clienteId}}"
                             }
                         ],
                         "url": {
-                            "raw": "{{baseRecetas}}/api/recetas/6",
+                            "raw": "{{baseRecetas}}/api/recetas/{{recetaId}}",
                             "host": [
                                 "{{baseRecetas}}"
                             ],
                             "path": [
                                 "api",
                                 "recetas",
-                                "6"
+                                "{{recetaId}}"
                             ]
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n  \"titulo\": \"Macarons de chocolate blanco y maracuyá (v2)\",\n  \"descripcion\": \"Macarons con ganache de chocolate blanco y maracuyá.\",\n  \"categoria\": \"Pastelería\",\n  \"porciones\": 30,\n  \"tiempoMinutos\": 150,\n  \"dificultad\": \"Avanzada\",\n  \"ingredientes\": \"150 g de harina de almendra\\n150 g de azúcar flor\\n110 g de claras\\n200 g de chocolate blanco Ariba\",\n  \"pasos\": \"Tamizar la almendra con el azúcar flor.\\nPreparar un merengue italiano.\\nMacaronar y formar las tapas.\\nHornear a 150 °C por 14 minutos.\",\n  \"productoMartini\": \"Ariba\",\n  \"autorNombre\": \"Demo Martini\",\n  \"autorId\": 3\n}",
+                            "raw": "{\n  \"titulo\": \"Macarons de chocolate blanco y frambuesa\",\n  \"descripcion\": \"Macarons con ganache de chocolate blanco y maracuyá.\",\n  \"categoria\": \"Pastelería\",\n  \"porciones\": 24,\n  \"tiempoMinutos\": 150,\n  \"dificultad\": \"Avanzada\",\n  \"ingredientes\": \"150 g de harina de almendra\\n150 g de azúcar flor\\n110 g de claras\\n200 g de chocolate blanco Ariba\",\n  \"pasos\": \"Tamizar la almendra con el azúcar flor.\\nPreparar un merengue italiano.\\nMacaronar y formar las tapas.\\nHornear a 150 °C por 14 minutos.\",\n  \"productoMartini\": \"Ariba\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
                                 }
                             }
                         },
-                        "description": "Cambiar el id por el de la receta creada."
+                        "description": "El autor edita su receta."
                     }
                 },
                 {
-                    "name": "Eliminar receta (204)",
+                    "name": "Actualizar receta ajena como chef (403)",
                     "request": {
-                        "method": "DELETE",
-                        "header": [],
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{chefId}}"
+                            }
+                        ],
                         "url": {
-                            "raw": "{{baseRecetas}}/api/recetas/6",
+                            "raw": "{{baseRecetas}}/api/recetas/{{recetaId}}",
                             "host": [
                                 "{{baseRecetas}}"
                             ],
                             "path": [
                                 "api",
                                 "recetas",
-                                "6"
+                                "{{recetaId}}"
                             ]
                         },
-                        "description": "Cambiar el id por el de la receta creada."
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"titulo\": \"Macarons de chocolate blanco y frambuesa\",\n  \"descripcion\": \"Macarons con ganache de chocolate blanco y maracuyá.\",\n  \"categoria\": \"Pastelería\",\n  \"porciones\": 24,\n  \"tiempoMinutos\": 150,\n  \"dificultad\": \"Avanzada\",\n  \"ingredientes\": \"150 g de harina de almendra\\n150 g de azúcar flor\\n110 g de claras\\n200 g de chocolate blanco Ariba\",\n  \"pasos\": \"Tamizar la almendra con el azúcar flor.\\nPreparar un merengue italiano.\\nMacaronar y formar las tapas.\\nHornear a 150 °C por 14 minutos.\",\n  \"productoMartini\": \"Ariba\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "description": "Solo el autor o un ADMIN edita."
+                    }
+                },
+                {
+                    "name": "Eliminar receta oficial ajena como cliente (403)",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{clienteId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseRecetas}}/api/recetas/1",
+                            "host": [
+                                "{{baseRecetas}}"
+                            ],
+                            "path": [
+                                "api",
+                                "recetas",
+                                "1"
+                            ]
+                        },
+                        "description": "La receta 1 es de Ana Pérez (oficial)."
+                    }
+                },
+                {
+                    "name": "Eliminar receta sin cabecera X-Usuario-Id (401)",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseRecetas}}/api/recetas/1",
+                            "host": [
+                                "{{baseRecetas}}"
+                            ],
+                            "path": [
+                                "api",
+                                "recetas",
+                                "1"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Eliminar receta ajena como admin (204)",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{adminId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseRecetas}}/api/recetas/{{recetaId}}",
+                            "host": [
+                                "{{baseRecetas}}"
+                            ],
+                            "path": [
+                                "api",
+                                "recetas",
+                                "{{recetaId}}"
+                            ]
+                        },
+                        "description": "Un ADMIN elimina cualquier receta, también oficiales."
+                    }
+                },
+                {
+                    "name": "Eliminar receta inexistente (404)",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{adminId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseRecetas}}/api/recetas/999999",
+                            "host": [
+                                "{{baseRecetas}}"
+                            ],
+                            "path": [
+                                "api",
+                                "recetas",
+                                "999999"
+                            ]
+                        }
                     }
                 }
             ]

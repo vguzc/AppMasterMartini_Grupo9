@@ -42,8 +42,6 @@ public class RecetaRequest {
     @Size(max = 80, message = "El producto Martini no puede superar 80 caracteres")
     private String productoMartini;
 
-    @Size(max = 100, message = "El nombre del autor no puede superar 100 caracteres")
-    private String autorNombre;
-
-    private Long autorId;
+    // autorId, autorNombre y oficial no se reciben: los fija el servidor con la cabecera X-Usuario-Id
+    // y el rol de ms-usuarios (si vienen en el JSON, se ignoran).
 }
