@@ -81,6 +81,9 @@ public class Curso {
     @Column(length = 40)
     private String descuentoBadge;
 
+    /** Id del usuario de ms-usuarios que creó el curso; null en los cursos de Master Martini (semilla). */
+    private Long autorId;
+
     @OneToMany(mappedBy = "curso", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("numero ASC")
     private List<Leccion> lecciones = new ArrayList<>();

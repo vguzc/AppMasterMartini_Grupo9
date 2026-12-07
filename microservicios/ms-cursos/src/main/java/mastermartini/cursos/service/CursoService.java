@@ -10,10 +10,13 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import mastermartini.cursos.cliente.UsuariosCliente;
 import mastermartini.cursos.dto.CursoRequest;
 import mastermartini.cursos.dto.CursoResponse;
 import mastermartini.cursos.dto.LeccionRequest;
 import mastermartini.cursos.dto.ModuloDto;
+import mastermartini.cursos.dto.UsuarioRemoto;
+import mastermartini.cursos.exception.AccesoDenegadoException;
 import mastermartini.cursos.exception.ConflictoException;
 import mastermartini.cursos.exception.RecursoNoEncontradoException;
 import mastermartini.cursos.exception.ValidacionException;
@@ -21,10 +24,15 @@ import mastermartini.cursos.model.Curso;
 import mastermartini.cursos.model.Especialidad;
 import mastermartini.cursos.model.Leccion;
 import mastermartini.cursos.model.Modulo;
+import mastermartini.cursos.model.Rol;
 import mastermartini.cursos.repository.CursoRepository;
 import mastermartini.cursos.repository.InscripcionRepository;
 import lombok.RequiredArgsConstructor;
 
+/**
+ * Permisos (M17): crean CHEF y ADMIN; editan y eliminan el autor o un ADMIN. Los cursos sin autor
+ * (semilla de Master Martini) solo los toca un ADMIN. El rol se consulta a ms-usuarios en cada escritura.
+ */
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -32,6 +40,7 @@ public class CursoService {
 
     private final CursoRepository repo;
     private final InscripcionRepository inscripcionRepo;
+    private final UsuariosCliente usuarios;
 
     @Transactional(readOnly = true)
     public List<CursoResponse> listar() {
@@ -43,19 +52,33 @@ public class CursoService {
         return CursoResponse.desde(buscar(id));
     }
 
-    public CursoResponse crear(CursoRequest req) {
+    public CursoResponse crear(CursoRequest req, Long usuarioId) {
         validarNumerosUnicos(req.getLecciones());
+        UsuarioRemoto autor = usuarios.obtener(usuarioId);
+        if (!autor.rol().creaCursos()) {
+            throw new AccesoDenegadoException("Solo un chef o un administrador puede crear cursos");
+        }
         Curso curso = new Curso();
         copiarDatos(req, curso);
+        curso.setAutorId(autor.id());
+        if (curso.getChef() == null) {
+            curso.setChef(autor.nombre());
+        }
         copiarModulos(req, curso);
         req.getLecciones().forEach(lr -> curso.agregarLeccion(nuevaLeccion(lr)));
         return CursoResponse.desde(repo.save(curso));
     }
 
-    public CursoResponse actualizar(Long id, CursoRequest req) {
+    /** Cambia solo el contenido: el autor se mantiene aunque edite un ADMIN. */
+    public CursoResponse actualizar(Long id, CursoRequest req, Long usuarioId) {
         validarNumerosUnicos(req.getLecciones());
         Curso curso = buscar(id);
+        exigirAutorOAdmin(curso, usuarioId, "editar");
+        String chefActual = curso.getChef();
         copiarDatos(req, curso);
+        if (curso.getChef() == null) {
+            curso.setChef(chefActual);
+        }
         copiarModulos(req, curso);
 
         Map<Integer, LeccionRequest> pedidas = req.getLecciones().stream()
@@ -75,12 +98,23 @@ public class CursoService {
         return CursoResponse.desde(repo.save(curso));
     }
 
-    public void eliminar(Long id) {
+    public void eliminar(Long id, Long usuarioId) {
         Curso curso = buscar(id);
+        exigirAutorOAdmin(curso, usuarioId, "eliminar");
         if (inscripcionRepo.existsByCursoId(id)) {
             throw new ConflictoException("El curso con id " + id + " tiene inscripciones y no se puede eliminar");
         }
         repo.delete(curso);
+    }
+
+    private void exigirAutorOAdmin(Curso curso, Long usuarioId, String accion) {
+        UsuarioRemoto usuario = usuarios.obtener(usuarioId);
+        boolean esAutor = curso.getAutorId() != null && curso.getAutorId().equals(usuario.id());
+        if (!esAutor && usuario.rol() != Rol.ADMIN) {
+            throw new AccesoDenegadoException(curso.getAutorId() == null
+                    ? "Los cursos de Master Martini solo los puede " + accion + " un administrador"
+                    : "Solo el autor o un administrador puede " + accion + " este curso");
+        }
     }
 
     Curso buscar(Long id) {
@@ -125,7 +159,7 @@ public class CursoService {
         curso.setEspecialidades(req.getEspecialidades().stream().distinct()
                 .map(Especialidad::name).collect(Collectors.joining(",")));
         curso.setNivel(req.getNivel().trim());
-        curso.setChef(req.getChef().trim());
+        curso.setChef(req.getChef() == null || req.getChef().isBlank() ? null : req.getChef().trim());
         curso.setDuracion(req.getDuracion());
         curso.setInsumoClave(req.getInsumoClave());
         curso.setResumen(req.getResumen().trim());

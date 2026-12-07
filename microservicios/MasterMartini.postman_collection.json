@@ -40,6 +40,10 @@
         {
             "key": "recetaId",
             "value": ""
+        },
+        {
+            "key": "cursoId",
+            "value": ""
         }
     ],
     "item": [
@@ -1329,7 +1333,95 @@
                     }
                 },
                 {
-                    "name": "Crear curso (201)",
+                    "name": "Crear curso como chef (201, guarda cursoId)",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"201 con autorId del chef\", () => {",
+                                    "    pm.response.to.have.status(201);",
+                                    "    const curso = pm.response.json();",
+                                    "    pm.expect(String(curso.autorId)).to.eql(pm.collectionVariables.get(\"chefId\"));",
+                                    "    pm.collectionVariables.set(\"cursoId\", curso.id);",
+                                    "});"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{chefId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseCursos}}/api/cursos",
+                            "host": [
+                                "{{baseCursos}}"
+                            ],
+                            "path": [
+                                "api",
+                                "cursos"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"moduloNumero\": 8,\n  \"titulo\": \"Galletas Decoradas con Glasé Real\",\n  \"especialidades\": [\n    \"GALLETAS\"\n  ],\n  \"nivel\": \"Básico\",\n  \"chef\": \"Chef Sofía Lombardi\",\n  \"duracion\": \"1h 30m\",\n  \"insumoClave\": \"Decor Up\",\n  \"resumen\": \"Masa sablée que no se deforma y glasé real para decorar.\",\n  \"descripcionDetallada\": \"Curso práctico de galletas de mantequilla decoradas.\",\n  \"imagen\": \"curso_bombones_finitos\",\n  \"precio\": 4990,\n  \"precioOriginal\": null,\n  \"rating\": 4.7,\n  \"reviewsCount\": 0,\n  \"siglasBadge\": \"Ga\",\n  \"colorBadge\": \"#5C3828\",\n  \"colorFondoCard\": \"#FBF4F0\",\n  \"descuentoBadge\": \"Nuevo\",\n  \"lecciones\": [\n    {\n      \"numero\": 1,\n      \"titulo\": \"Masa Sablée y Cortado\",\n      \"duracionTexto\": \"15 mins\",\n      \"contenido\": \"Estira la masa a 4 mm entre dos papeles.\"\n    },\n    {\n      \"numero\": 2,\n      \"titulo\": \"Glasé Real: Consistencias\",\n      \"duracionTexto\": \"20 mins\"\n    }\n  ]\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "description": "Solo CHEF o ADMIN crean cursos. El servidor guarda autorId desde X-Usuario-Id. Ejecutar antes Login chef."
+                    }
+                },
+                {
+                    "name": "Crear curso como cliente (403)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{clienteId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseCursos}}/api/cursos",
+                            "host": [
+                                "{{baseCursos}}"
+                            ],
+                            "path": [
+                                "api",
+                                "cursos"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"moduloNumero\": 8,\n  \"titulo\": \"Galletas Decoradas con Glasé Real\",\n  \"especialidades\": [\n    \"GALLETAS\"\n  ],\n  \"nivel\": \"Básico\",\n  \"chef\": \"Chef Sofía Lombardi\",\n  \"duracion\": \"1h 30m\",\n  \"insumoClave\": \"Decor Up\",\n  \"resumen\": \"Masa sablée que no se deforma y glasé real para decorar.\",\n  \"descripcionDetallada\": \"Curso práctico de galletas de mantequilla decoradas.\",\n  \"imagen\": \"curso_bombones_finitos\",\n  \"precio\": 4990,\n  \"precioOriginal\": null,\n  \"rating\": 4.7,\n  \"reviewsCount\": 0,\n  \"siglasBadge\": \"Ga\",\n  \"colorBadge\": \"#5C3828\",\n  \"colorFondoCard\": \"#FBF4F0\",\n  \"descuentoBadge\": \"Nuevo\",\n  \"lecciones\": [\n    {\n      \"numero\": 1,\n      \"titulo\": \"Masa Sablée y Cortado\",\n      \"duracionTexto\": \"15 mins\",\n      \"contenido\": \"Estira la masa a 4 mm entre dos papeles.\"\n    },\n    {\n      \"numero\": 2,\n      \"titulo\": \"Glasé Real: Consistencias\",\n      \"duracionTexto\": \"20 mins\"\n    }\n  ]\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "description": "Un CLIENTE no puede crear cursos. Ejecutar antes Login demo."
+                    }
+                },
+                {
+                    "name": "Crear curso sin cabecera X-Usuario-Id (401)",
                     "request": {
                         "method": "POST",
                         "header": [
@@ -1367,6 +1459,10 @@
                             {
                                 "key": "Content-Type",
                                 "value": "application/json"
+                            },
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{chefId}}"
                             }
                         ],
                         "url": {
@@ -1391,24 +1487,28 @@
                     }
                 },
                 {
-                    "name": "Actualizar curso (agrega la lección 3)",
+                    "name": "Actualizar curso propio (200, agrega la lección 3)",
                     "request": {
                         "method": "PUT",
                         "header": [
                             {
                                 "key": "Content-Type",
                                 "value": "application/json"
+                            },
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{chefId}}"
                             }
                         ],
                         "url": {
-                            "raw": "{{baseCursos}}/api/cursos/8",
+                            "raw": "{{baseCursos}}/api/cursos/{{cursoId}}",
                             "host": [
                                 "{{baseCursos}}"
                             ],
                             "path": [
                                 "api",
                                 "cursos",
-                                "8"
+                                "{{cursoId}}"
                             ]
                         },
                         "body": {
@@ -1423,21 +1523,105 @@
                     }
                 },
                 {
-                    "name": "Eliminar curso (204)",
+                    "name": "Actualizar curso de Master Martini como chef (403)",
                     "request": {
-                        "method": "DELETE",
-                        "header": [],
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{chefId}}"
+                            }
+                        ],
                         "url": {
-                            "raw": "{{baseCursos}}/api/cursos/8",
+                            "raw": "{{baseCursos}}/api/cursos/1",
                             "host": [
                                 "{{baseCursos}}"
                             ],
                             "path": [
                                 "api",
                                 "cursos",
-                                "8"
+                                "1"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"moduloNumero\": 8,\n  \"titulo\": \"Galletas Decoradas con Glasé Real (v2)\",\n  \"especialidades\": [\n    \"GALLETAS\"\n  ],\n  \"nivel\": \"Básico\",\n  \"chef\": \"Chef Sofía Lombardi\",\n  \"duracion\": \"1h 30m\",\n  \"insumoClave\": \"Decor Up\",\n  \"resumen\": \"Masa sablée que no se deforma y glasé real para decorar.\",\n  \"descripcionDetallada\": \"Curso práctico de galletas de mantequilla decoradas.\",\n  \"imagen\": \"curso_bombones_finitos\",\n  \"precio\": 4990,\n  \"precioOriginal\": null,\n  \"rating\": 4.7,\n  \"reviewsCount\": 0,\n  \"siglasBadge\": \"Ga\",\n  \"colorBadge\": \"#5C3828\",\n  \"colorFondoCard\": \"#FBF4F0\",\n  \"descuentoBadge\": \"Nuevo\",\n  \"lecciones\": [\n    {\n      \"numero\": 1,\n      \"titulo\": \"Masa Sablée y Cortado\",\n      \"duracionTexto\": \"15 mins\",\n      \"contenido\": \"Estira la masa a 4 mm entre dos papeles.\"\n    },\n    {\n      \"numero\": 2,\n      \"titulo\": \"Glasé Real: Consistencias\",\n      \"duracionTexto\": \"20 mins\"\n    },\n    {\n      \"numero\": 3,\n      \"titulo\": \"Secado y Empaque\",\n      \"duracionTexto\": \"10 mins\"\n    }\n  ]\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "description": "Los cursos semilla (autorId null) solo los edita un ADMIN."
+                    }
+                },
+                {
+                    "name": "Eliminar curso de Master Martini como chef (403)",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{chefId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseCursos}}/api/cursos/7",
+                            "host": [
+                                "{{baseCursos}}"
+                            ],
+                            "path": [
+                                "api",
+                                "cursos",
+                                "7"
                             ]
                         }
+                    }
+                },
+                {
+                    "name": "Eliminar curso sin cabecera X-Usuario-Id (401)",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseCursos}}/api/cursos/{{cursoId}}",
+                            "host": [
+                                "{{baseCursos}}"
+                            ],
+                            "path": [
+                                "api",
+                                "cursos",
+                                "{{cursoId}}"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Eliminar curso ajeno como admin (204)",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{adminId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseCursos}}/api/cursos/{{cursoId}}",
+                            "host": [
+                                "{{baseCursos}}"
+                            ],
+                            "path": [
+                                "api",
+                                "cursos",
+                                "{{cursoId}}"
+                            ]
+                        },
+                        "description": "Un ADMIN elimina cualquier curso. Ejecutar antes Login admin."
                     }
                 },
                 {
@@ -1966,7 +2150,12 @@
                     "name": "Eliminar curso con inscripciones (409)",
                     "request": {
                         "method": "DELETE",
-                        "header": [],
+                        "header": [
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{adminId}}"
+                            }
+                        ],
                         "url": {
                             "raw": "{{baseCursos}}/api/cursos/4",
                             "host": [

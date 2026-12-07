@@ -33,6 +33,8 @@ public class CursoResponse {
     private String colorBadge;
     private String colorFondoCard;
     private String descuentoBadge;
+    /** null = curso de Master Martini (solo un ADMIN lo edita o borra). */
+    private Long autorId;
     private int leccionesCount;
     private List<LeccionResponse> lecciones;
     private List<ModuloDto> modulos;
@@ -47,7 +49,7 @@ public class CursoResponse {
                 c.getResumen(), c.getDescripcionDetallada(), c.getImagen(),
                 c.getPrecio(), c.getPrecioOriginal(), c.getPrecio() == 0,
                 c.getRating(), c.getReviewsCount(), c.getSiglasBadge(),
-                c.getColorBadge(), c.getColorFondoCard(), c.getDescuentoBadge(),
+                c.getColorBadge(), c.getColorFondoCard(), c.getDescuentoBadge(), c.getAutorId(),
                 lecciones.size(), lecciones,
                 c.getModulos().stream().map(ModuloDto::desde).toList(),
                 c.getPreguntas().stream().map(PreguntaResponse::desde).toList());

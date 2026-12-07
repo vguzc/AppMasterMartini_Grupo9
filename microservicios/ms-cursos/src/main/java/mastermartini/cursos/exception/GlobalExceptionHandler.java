@@ -10,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -35,6 +36,22 @@ public class GlobalExceptionHandler {
             MissingServletRequestParameterException.class })
     public ResponseEntity<ErrorResponse> manejarPeticionInvalida(Exception ex) {
         return responder(HttpStatus.BAD_REQUEST, "Petición inválida: revise el JSON o los parámetros", null);
+    }
+
+    @ExceptionHandler(MissingRequestHeaderException.class)
+    public ResponseEntity<ErrorResponse> manejarCabeceraFaltante(MissingRequestHeaderException ex) {
+        return responder(HttpStatus.UNAUTHORIZED, "Falta la cabecera " + ex.getHeaderName(), null);
+    }
+
+    @ExceptionHandler(AccesoDenegadoException.class)
+    public ResponseEntity<ErrorResponse> manejarAccesoDenegado(AccesoDenegadoException ex) {
+        return responder(HttpStatus.FORBIDDEN, ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(ServicioNoDisponibleException.class)
+    public ResponseEntity<ErrorResponse> manejarServicioNoDisponible(ServicioNoDisponibleException ex) {
+        log.warn("ms-usuarios no disponible: {}", ex.getCause() != null ? ex.getCause().getMessage() : "sin respuesta");
+        return responder(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), null);
     }
 
     @ExceptionHandler(ValidacionException.class)

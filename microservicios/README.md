@@ -30,7 +30,7 @@ src/main/resources/
 
 Flyway crea las tablas y carga los datos de ejemplo la primera vez que arranca el servicio. Hibernate solo **valida** el esquema (`ddl-auto=validate`).
 
-> **ms-recetas necesita a ms-usuarios encendido para crear, editar o eliminar recetas** (consulta el rol de quien lo pide). Los `GET` funcionan sin él. La URL de ms-usuarios se configura con la variable de entorno `MS_USUARIOS_URL` (por defecto `http://localhost:8081`).
+> **ms-recetas y ms-cursos necesitan a ms-usuarios encendido para crear, editar o eliminar recetas y cursos** (consultan el rol de quien lo pide). Los `GET`, las inscripciones, el quiz y los certificados funcionan sin él. La URL de ms-usuarios se configura con la variable de entorno `MS_USUARIOS_URL` (por defecto `http://localhost:8081`).
 
 ## Cómo ejecutarlos
 
@@ -88,7 +88,7 @@ java -jar target/ms-recetas-0.0.1-SNAPSHOT.jar --spring.profiles.active=h2   # H
 ./mvnw test
 ```
 
-Cada servicio tiene tests unitarios del Service (JUnit 5 + Mockito, con el repository simulado) y tests del Controller (`@WebMvcTest` + MockMvc, con el service simulado). No necesitan MySQL. En `ms-recetas`, el service se prueba con el cliente de ms-usuarios simulado (permisos por rol) y `UsuariosClienteTest` prueba ese cliente con `MockRestServiceServer` (404 → 403, error o servicio apagado → 503). `ms-usuarios` tiene una prueba de integración (`UsuariosIntegracionTest`) que aplica las migraciones en H2 en memoria, comprueba que cada cuenta semilla inicia sesión con su rol y recorre la recuperación de contraseña (pedir código → restablecer → login con la clave nueva → el código no sirve dos veces). `ms-cursos` además tiene una prueba de integración (`CursosIntegracionTest`) que aplica las migraciones Flyway en H2 en memoria y recorre el flujo inscripción → completar todas las lecciones → quiz reprobado → quiz aprobado (curso terminado) → certificado emitido una sola vez y verificable por su código.
+Cada servicio tiene tests unitarios del Service (JUnit 5 + Mockito, con el repository simulado) y tests del Controller (`@WebMvcTest` + MockMvc, con el service simulado). No necesitan MySQL. En `ms-recetas`, el service se prueba con el cliente de ms-usuarios simulado (permisos por rol) y `UsuariosClienteTest` prueba ese cliente con `MockRestServiceServer` (404 → 403, error o servicio apagado → 503). `ms-usuarios` tiene una prueba de integración (`UsuariosIntegracionTest`) que aplica las migraciones en H2 en memoria, comprueba que cada cuenta semilla inicia sesión con su rol y recorre la recuperación de contraseña (pedir código → restablecer → login con la clave nueva → el código no sirve dos veces). En `ms-cursos` pasa lo mismo con `CursoService` y su `UsuariosClienteTest` (permisos de cursos, M17). `ms-cursos` además tiene una prueba de integración (`CursosIntegracionTest`, con el cliente de ms-usuarios simulado) que aplica las migraciones Flyway en H2 en memoria, comprueba que los cursos semilla no tienen autor y que solo un ADMIN los edita, y recorre el flujo inscripción → completar todas las lecciones → quiz reprobado → quiz aprobado (curso terminado) → certificado emitido una sola vez y verificable por su código.
 
 Usar **JDK 17 o 21**: con JDK 25 o superior Lombok falla con `ExceptionInInitializerError`.
 
@@ -230,15 +230,22 @@ La respuesta trae los mismos campos más `id`, `autorId`, `autorNombre`, `oficia
 |--------|-----------------------------------------------|-------------------------|
 | GET    | `/api/cursos`                                 | 200 lista (por `moduloNumero`), cada curso con sus lecciones |
 | GET    | `/api/cursos/{id}`                            | 200, 404                |
-| POST   | `/api/cursos`                                 | 201, 400                |
-| PUT    | `/api/cursos/{id}`                            | 200, 400, 404           |
-| DELETE | `/api/cursos/{id}`                            | 204, 404, 409 (tiene inscripciones) |
+| POST   | `/api/cursos` + cabecera `X-Usuario-Id`       | 201, 400, 401, 403, 503 |
+| PUT    | `/api/cursos/{id}` + cabecera `X-Usuario-Id`  | 200, 400, 401, 403, 404, 503 |
+| DELETE | `/api/cursos/{id}` + cabecera `X-Usuario-Id`  | 204, 401, 403, 404, 409 (tiene inscripciones), 503 |
 | POST   | `/api/cursos/{id}/inscripciones`              | 201, 400, 404, 409 (ya inscrito) |
 | GET    | `/api/inscripciones?usuarioId=3`              | 200 lista, 400 sin `usuarioId` |
 | PUT    | `/api/inscripciones/{id}/lecciones/{leccionId}` | 200, 404 (inscripción inexistente o lección de otro curso) |
 | POST   | `/api/inscripciones/{id}/quiz`                | 200 resultado (con `certificado` si el curso quedó terminado), 400 (faltan respuestas, opción inválida o nombre > 100), 404, 409 (lecciones pendientes) |
 | GET    | `/api/certificados?usuarioId=3`               | 200 lista (los más nuevos primero), 400 sin `usuarioId` |
 | GET    | `/api/certificados/{codigo}`                  | 200 (verificación pública), 404 código inexistente |
+
+**Permisos de cursos (M17, migración `V6__autor_curso.sql`).** Los `GET`, las inscripciones, el quiz y los certificados no cambian. Para `POST`, `PUT` y `DELETE /api/cursos` quien lo pide manda **su propio id en la cabecera `X-Usuario-Id`** y ms-cursos consulta su rol en ms-usuarios (igual que ms-recetas):
+
+- **Crear:** solo `CHEF` o `ADMIN` (`CLIENTE` → **403**). El servidor guarda `autorId` desde la cabecera; si el JSON no trae `chef`, se usa el nombre del usuario en ms-usuarios.
+- **Editar y eliminar:** el autor o un `ADMIN`. Los 7 cursos semilla tienen `autorId: null` (son de Master Martini): solo un `ADMIN` los edita o borra. Editar no cambia el autor; si el `PUT` no trae `chef`, se conserva el actual. Borrar un curso con inscripciones sigue dando **409**.
+- Sin la cabecera → **401**. El usuario no existe → **403**. No es el autor ni `ADMIN` → **403**. El curso no existe → **404** (se revisa antes que el usuario). ms-usuarios apagado o con error → **503**.
+- Autorización simple sin token, como en ms-usuarios y ms-recetas: la cabecera se puede falsificar.
 
 Request de curso (`POST`/`PUT`):
 
@@ -253,14 +260,15 @@ Request de curso (`POST`/`PUT`):
               {"numero":2,"titulo":"Glasé real","duracionTexto":"20 mins"}]}
 ```
 
-- Obligatorios: `moduloNumero` (≥ 1), `titulo` (3 a 150), `especialidades` (al menos una), `nivel`, `chef`, `resumen`, `precio` (≥ 0; **0 = gratis**) y `lecciones` (al menos una, cada una con `numero` ≥ 1 y `titulo`).
+- Obligatorios: `moduloNumero` (≥ 1), `titulo` (3 a 150), `especialidades` (al menos una), `nivel`, `resumen`, `precio` (≥ 0; **0 = gratis**) y `lecciones` (al menos una, cada una con `numero` ≥ 1 y `titulo`).
 - `especialidades`: `CHOCOLATERIA`, `PASTELERIA_VITRINA`, `HELADERIA`, `BOLLERIA`, `MASAS_DE_HOJA`, `GALLETAS`, `EMPANADAS`, `PRODUCTOS_DE_HORNEO` (las de `EspecialidadCurso` en la app). Otro valor → 400.
 - `rating` entre 0 y 5; colores con formato `#RRGGBB`; `imagen` es el nombre del drawable en la app.
+- `chef` es opcional (máx. 100): sin él se usa el nombre del autor (al crear) o se conserva el actual (al editar).
 - Dos lecciones con el mismo `numero` → 400.
 - `modulos` (opcional): `[{"numero":1,"titulo":"Base"}, ...]`; cada lección puede indicar `modulo` (por defecto 1, debe existir) y `video` (nombre del recurso raw en la app). Sin `modulos`, al crear se usa un módulo 1 y al editar se conservan los actuales. Las preguntas del quiz no se editan por la API (vienen de la migración).
 - **PUT sincroniza las lecciones por `numero`:** las que ya existen se editan y conservan su id (y el progreso de los alumnos), las nuevas se crean y las que no vienen se eliminan.
 
-La respuesta trae además `id`, `esGratuito`, `leccionesCount`, cada lección con su `id`, `modulo` y `video`, los `modulos` y las `preguntas` del quiz (`id`, `numero`, `enunciado`, `opciones`) **sin la respuesta correcta**: la corrección se hace solo en el servidor.
+La respuesta trae además `id`, `autorId` (`null` en los cursos de Master Martini), `esGratuito`, `leccionesCount`, cada lección con su `id`, `modulo` y `video`, los `modulos` y las `preguntas` del quiz (`id`, `numero`, `enunciado`, `opciones`) **sin la respuesta correcta**: la corrección se hace solo en el servidor.
 
 Inscripción: `POST /api/cursos/4/inscripciones` con `{"usuarioId":3}` (el id de ms-usuarios; este servicio no lo consulta). Respuesta:
 
@@ -281,7 +289,7 @@ La respuesta incluye además `quizDisponible` (todas las lecciones completadas),
 
 El curso queda `terminada: true` (con `fechaTermino`) cuando están **todas las lecciones completadas y el quiz aprobado**. Las inscripciones que ya habían terminado antes de V4 quedan con el quiz aprobado.
 
-**Certificados (M14, migración `V5__certificados.sql`):** al terminar un curso se emite un certificado, **uno solo por inscripción**: rendir el quiz otra vez o volver a completar una lección devuelve el mismo. ms-cursos no consulta ms-usuarios, así que la app manda el nombre en el quiz (`"usuarioNombre"`, opcional, máx. 100); sin nombre se imprime "Estudiante Master Martini". El nombre que queda es el del primer envío que terminó el curso. El certificado guarda una copia de los datos (el título y el chef no cambian aunque después se edite el curso) y las horas se redondean desde la duración del curso ("3h 20m" → 3, "2h 30m" → 3, mínimo 1). Respuesta del quiz aprobado:
+**Certificados (M14, migración `V5__certificados.sql`):** al terminar un curso se emite un certificado, **uno solo por inscripción**: rendir el quiz otra vez o volver a completar una lección devuelve el mismo. El quiz no consulta ms-usuarios (solo las escrituras de cursos lo hacen, M17), así que la app manda el nombre en el quiz (`"usuarioNombre"`, opcional, máx. 100); sin nombre se imprime "Estudiante Master Martini". El nombre que queda es el del primer envío que terminó el curso. El certificado guarda una copia de los datos (el título y el chef no cambian aunque después se edite el curso) y las horas se redondean desde la duración del curso ("3h 20m" → 3, "2h 30m" → 3, mínimo 1). Respuesta del quiz aprobado:
 
 ```json
 {"aprobado":true,"porcentaje":100,"inscripcion":{"terminada":true,"...":"..."},
@@ -346,6 +354,9 @@ curl -X DELETE http://localhost:8082/api/recetas/6 -H "X-Usuario-Id: 4"     # 20
 # Cursos
 curl http://localhost:8083/api/cursos
 curl http://localhost:8083/api/cursos/4
+curl -X DELETE http://localhost:8083/api/cursos/7 -H "X-Usuario-Id: 1"      # 403: curso semilla, solo un ADMIN
+curl -X POST http://localhost:8083/api/cursos -H "X-Usuario-Id: 1" -H "Content-Type: application/json" \
+  -d '{"moduloNumero":8,"titulo":"Galletas decoradas","especialidades":["GALLETAS"],"nivel":"Básico","resumen":"Glaseado real","precio":4990,"lecciones":[{"numero":1,"titulo":"Masa sablée"}]}'
 curl -X POST http://localhost:8083/api/cursos/4/inscripciones -H "Content-Type: application/json" -d '{"usuarioId":3}'
 curl "http://localhost:8083/api/inscripciones?usuarioId=3"
 # (cambiar 1 por el id de la inscripción; completar 401 a 404 habilita el quiz)
@@ -361,4 +372,4 @@ curl http://localhost:8083/api/certificados/MM-NMK8-V3AY
 
 ## Postman
 
-Importa `MasterMartini.postman_collection.json`. Trae todos los endpoints de los tres servicios, incluidos los casos de error (400, 401, 403, 404 y 409). Las URLs base están en las variables `baseUsuarios`, `baseRecetas` y `baseCursos`. Para las peticiones de cambio de rol, ejecutar primero **Login admin** y **Login chef**: guardan su id en las variables `adminId` y `chefId`. Las escrituras de ms-recetas usan además `clienteId` (lo guarda **Login demo**) y `recetaId` (lo guarda **Crear receta como cliente**); ejecutarlas en orden, con ms-usuarios encendido. Para **Restablecer clave**, ejecutar antes **Recuperar clave**, copiar el código de la consola de ms-usuarios en la variable `codigoRecuperacion` y luego enviar la petición.
+Importa `MasterMartini.postman_collection.json`. Trae todos los endpoints de los tres servicios, incluidos los casos de error (400, 401, 403, 404 y 409). Las URLs base están en las variables `baseUsuarios`, `baseRecetas` y `baseCursos`. Para las peticiones de cambio de rol, ejecutar primero **Login admin** y **Login chef**: guardan su id en las variables `adminId` y `chefId`. Las escrituras de ms-recetas usan además `clienteId` (lo guarda **Login demo**) y `recetaId` (lo guarda **Crear receta como cliente**); ejecutarlas en orden, con ms-usuarios encendido. Las escrituras de ms-cursos usan `chefId`, `clienteId` y `adminId`, y `cursoId` (lo guarda **Crear curso como chef**). Para **Restablecer clave**, ejecutar antes **Recuperar clave**, copiar el código de la consola de ms-usuarios en la variable `codigoRecuperacion` y luego enviar la petición.

@@ -2,23 +2,29 @@ package mastermartini.cursos;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.when;
 
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import mastermartini.cursos.cliente.UsuariosCliente;
 import mastermartini.cursos.dto.CertificadoResponse;
 import mastermartini.cursos.dto.CursoResponse;
 import mastermartini.cursos.dto.InscripcionResponse;
 import mastermartini.cursos.dto.LeccionResponse;
 import mastermartini.cursos.dto.ResultadoQuizResponse;
+import mastermartini.cursos.dto.UsuarioRemoto;
+import mastermartini.cursos.exception.AccesoDenegadoException;
 import mastermartini.cursos.exception.ConflictoException;
 import mastermartini.cursos.exception.RecursoNoEncontradoException;
 import mastermartini.cursos.model.Pregunta;
+import mastermartini.cursos.model.Rol;
 import mastermartini.cursos.repository.CursoRepository;
 import mastermartini.cursos.service.CertificadoService;
 import mastermartini.cursos.service.CursoService;
@@ -48,6 +54,10 @@ class CursosIntegracionTest {
     @Autowired
     private TransactionTemplate transaccion;
 
+    /** ms-usuarios no está levantado en las pruebas: se simula. */
+    @MockitoBean
+    private UsuariosCliente usuarios;
+
     @Test
     void datosSemillaCompletos() {
         List<CursoResponse> cursos = cursoService.listar();
@@ -60,6 +70,7 @@ class CursosIntegracionTest {
         assertThat(cursos.get(2).getPrecio()).isEqualTo(7990);
 
         assertThat(cursos).extracting(CursoResponse::getRating).doesNotHaveDuplicates();
+        assertThat(cursos).extracting(CursoResponse::getAutorId).containsOnlyNulls();
         assertThat(cursos.get(3).getImagen()).isEqualTo("curso_gelato_orasi");
         assertThat(cursos.get(6).getImagen()).isEqualTo("curso_mousse_bravocrem");
         assertThat(cursos.get(4).getPrecioOriginal()).isEqualTo(14290);
@@ -134,10 +145,28 @@ class CursosIntegracionTest {
     @Test
     @Transactional
     void crearCursoDespuesDeLaSemillaNoChocaConLosIds() {
-        CursoResponse nuevo = cursoService.crear(DatosPrueba.cursoRequest());
+        when(usuarios.obtener(2L)).thenReturn(new UsuarioRemoto(2L, "Ana Pérez", Rol.CHEF));
+
+        CursoResponse nuevo = cursoService.crear(DatosPrueba.cursoRequest(), 2L);
 
         assertThat(nuevo.getId()).isGreaterThan(7L);
+        assertThat(nuevo.getAutorId()).isEqualTo(2L);
         assertThat(nuevo.getLecciones()).allSatisfy(l -> assertThat(l.getId()).isGreaterThan(705L));
+        assertThat(cursoRepository.findById(nuevo.getId()).orElseThrow().getAutorId()).isEqualTo(2L);
+    }
+
+    @Test
+    @Transactional
+    void cursoSemillaSoloLoEditaUnAdmin() {
+        when(usuarios.obtener(2L)).thenReturn(new UsuarioRemoto(2L, "Ana Pérez", Rol.CHEF));
+        when(usuarios.obtener(4L)).thenReturn(new UsuarioRemoto(4L, "Admin Martini", Rol.ADMIN));
+
+        assertThatThrownBy(() -> cursoService.actualizar(1L, DatosPrueba.cursoRequest(), 2L))
+                .isInstanceOf(AccesoDenegadoException.class);
+
+        CursoResponse editado = cursoService.actualizar(1L, DatosPrueba.cursoRequest(), 4L);
+        assertThat(editado.getTitulo()).isEqualTo("Entremets con Decor Up");
+        assertThat(editado.getAutorId()).isNull();
     }
 
     private List<Integer> respuestasCorrectas(Long cursoId) {

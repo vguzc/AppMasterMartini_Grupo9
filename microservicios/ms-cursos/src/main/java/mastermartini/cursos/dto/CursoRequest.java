@@ -38,7 +38,7 @@ public class CursoRequest {
     @Size(max = 40, message = "El nivel no puede superar 40 caracteres")
     private String nivel;
 
-    @NotBlank(message = "El chef es obligatorio")
+    /** Opcional: si no viene, se usa el nombre del autor en ms-usuarios (M17). */
     @Size(max = 100, message = "El chef no puede superar 100 caracteres")
     private String chef;
 

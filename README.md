@@ -213,7 +213,8 @@ Guarda el catálogo de cursos (7 cursos en 2–3 módulos cada uno, 38 lecciones
 | Método | Endpoint | Uso |
 |---|---|---|
 | GET | `/api/cursos` · `/api/cursos/{id}` | Catálogo con lecciones / detalle de un curso |
-| POST · PUT · DELETE | `/api/cursos` · `/api/cursos/{id}` | Gestión de cursos (DELETE da 409 si el curso tiene inscripciones) |
+| POST | `/api/cursos` + cabecera `X-Usuario-Id` | Crear curso (solo CHEF o ADMIN) |
+| PUT · DELETE | `/api/cursos/{id}` + cabecera `X-Usuario-Id` | Editar o eliminar curso (autor o ADMIN; los cursos semilla solo ADMIN; DELETE da 409 si tiene inscripciones) |
 | POST | `/api/cursos/{id}/inscripciones` `{"usuarioId":3}` | Inscribirse (201 / 404 curso / 409 ya inscrito) |
 | GET | `/api/inscripciones?usuarioId=3` | Cursos del usuario con su progreso |
 | PUT | `/api/inscripciones/{id}/lecciones/{leccionId}` | Marcar lección completada; con todas, se habilita el quiz |

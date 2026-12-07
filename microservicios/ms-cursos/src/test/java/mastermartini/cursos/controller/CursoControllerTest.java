@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -25,8 +26,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import mastermartini.cursos.DatosPrueba;
 import mastermartini.cursos.dto.CursoRequest;
 import mastermartini.cursos.dto.CursoResponse;
+import mastermartini.cursos.exception.AccesoDenegadoException;
 import mastermartini.cursos.exception.ConflictoException;
 import mastermartini.cursos.exception.RecursoNoEncontradoException;
+import mastermartini.cursos.exception.ServicioNoDisponibleException;
 import mastermartini.cursos.exception.ValidacionException;
 import mastermartini.cursos.service.CursoService;
 
@@ -38,6 +41,8 @@ class CursoControllerTest {
 
     @MockitoBean
     private CursoService service;
+
+    private static final String USUARIO = "X-Usuario-Id";
 
     private static final String JSON_VALIDO = """
             {"moduloNumero":8,"titulo":"Entremets con Decor Up","especialidades":["PASTELERIA_VITRINA"],
@@ -90,7 +95,7 @@ class CursoControllerTest {
     void crearConModuloInvalidoDevuelve400() throws Exception {
         String malo = JSON_VALIDO.replace("\"lecciones\"", "\"modulos\":[{\"numero\":0,\"titulo\":\"\"}],\"lecciones\"");
 
-        mockMvc.perform(post("/api/cursos").contentType(MediaType.APPLICATION_JSON).content(malo))
+        mockMvc.perform(post("/api/cursos").header(USUARIO, "2").contentType(MediaType.APPLICATION_JSON).content(malo))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errores['modulos[0].numero']").exists())
                 .andExpect(jsonPath("$.errores['modulos[0].titulo']").exists());
@@ -115,9 +120,9 @@ class CursoControllerTest {
 
     @Test
     void crearDevuelve201() throws Exception {
-        when(service.crear(any(CursoRequest.class))).thenReturn(respuestaEjemplo());
+        when(service.crear(any(CursoRequest.class), eq(2L))).thenReturn(respuestaEjemplo());
 
-        mockMvc.perform(post("/api/cursos").contentType(MediaType.APPLICATION_JSON).content(JSON_VALIDO))
+        mockMvc.perform(post("/api/cursos").header(USUARIO, "2").contentType(MediaType.APPLICATION_JSON).content(JSON_VALIDO))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(1));
     }
@@ -130,7 +135,7 @@ class CursoControllerTest {
                  "lecciones":[{"numero":0,"titulo":""}]}
                 """;
 
-        mockMvc.perform(post("/api/cursos").contentType(MediaType.APPLICATION_JSON).content(invalido))
+        mockMvc.perform(post("/api/cursos").header(USUARIO, "2").contentType(MediaType.APPLICATION_JSON).content(invalido))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.errores.moduloNumero").exists())
@@ -142,14 +147,14 @@ class CursoControllerTest {
                 .andExpect(jsonPath("$.errores['lecciones[0].numero']").exists())
                 .andExpect(jsonPath("$.errores['lecciones[0].titulo']").exists());
 
-        verify(service, never()).crear(any());
+        verify(service, never()).crear(any(), any());
     }
 
     @Test
     void crearSinLeccionesDevuelve400() throws Exception {
         String sinLecciones = JSON_VALIDO.replaceAll("\"lecciones\":\\[.*\\]", "\"lecciones\":[]");
 
-        mockMvc.perform(post("/api/cursos").contentType(MediaType.APPLICATION_JSON).content(sinLecciones))
+        mockMvc.perform(post("/api/cursos").header(USUARIO, "2").contentType(MediaType.APPLICATION_JSON).content(sinLecciones))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errores.lecciones").exists());
     }
@@ -158,78 +163,182 @@ class CursoControllerTest {
     void crearConEspecialidadDesconocidaDevuelve400() throws Exception {
         String malo = JSON_VALIDO.replace("PASTELERIA_VITRINA", "SUSHI");
 
-        mockMvc.perform(post("/api/cursos").contentType(MediaType.APPLICATION_JSON).content(malo))
+        mockMvc.perform(post("/api/cursos").header(USUARIO, "2").contentType(MediaType.APPLICATION_JSON).content(malo))
                 .andExpect(status().isBadRequest());
-        verify(service, never()).crear(any());
+        verify(service, never()).crear(any(), any());
     }
 
     @Test
     void crearConLeccionesRepetidasDevuelve400() throws Exception {
-        when(service.crear(any(CursoRequest.class)))
+        when(service.crear(any(CursoRequest.class), eq(2L)))
                 .thenThrow(new ValidacionException("Hay dos lecciones con el número 1"));
 
-        mockMvc.perform(post("/api/cursos").contentType(MediaType.APPLICATION_JSON).content(JSON_VALIDO))
+        mockMvc.perform(post("/api/cursos").header(USUARIO, "2").contentType(MediaType.APPLICATION_JSON).content(JSON_VALIDO))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.mensaje").value("Hay dos lecciones con el número 1"));
     }
 
     @Test
     void jsonMalFormadoDevuelve400() throws Exception {
-        mockMvc.perform(post("/api/cursos").contentType(MediaType.APPLICATION_JSON).content("{malo"))
+        mockMvc.perform(post("/api/cursos").header(USUARIO, "2").contentType(MediaType.APPLICATION_JSON).content("{malo"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
     }
 
     @Test
     void actualizarDevuelve200() throws Exception {
-        when(service.actualizar(eq(1L), any(CursoRequest.class))).thenReturn(respuestaEjemplo());
+        when(service.actualizar(eq(1L), any(CursoRequest.class), eq(2L))).thenReturn(respuestaEjemplo());
 
-        mockMvc.perform(put("/api/cursos/1").contentType(MediaType.APPLICATION_JSON).content(JSON_VALIDO))
+        mockMvc.perform(put("/api/cursos/1").header(USUARIO, "2").contentType(MediaType.APPLICATION_JSON).content(JSON_VALIDO))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.titulo").value("Bombonería de Autor"));
     }
 
     @Test
     void actualizarInexistenteDevuelve404() throws Exception {
-        when(service.actualizar(eq(9L), any(CursoRequest.class)))
+        when(service.actualizar(eq(9L), any(CursoRequest.class), eq(2L)))
                 .thenThrow(new RecursoNoEncontradoException("Curso con id 9 no encontrado"));
 
-        mockMvc.perform(put("/api/cursos/9").contentType(MediaType.APPLICATION_JSON).content(JSON_VALIDO))
+        mockMvc.perform(put("/api/cursos/9").header(USUARIO, "2").contentType(MediaType.APPLICATION_JSON).content(JSON_VALIDO))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void actualizarInvalidoDevuelve400() throws Exception {
-        mockMvc.perform(put("/api/cursos/1").contentType(MediaType.APPLICATION_JSON).content("{\"titulo\":\"\"}"))
+        mockMvc.perform(put("/api/cursos/1").header(USUARIO, "2").contentType(MediaType.APPLICATION_JSON).content("{\"titulo\":\"\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errores.titulo").exists());
-        verify(service, never()).actualizar(any(), any());
+        verify(service, never()).actualizar(any(), any(), any());
     }
 
     @Test
     void eliminarDevuelve204() throws Exception {
-        mockMvc.perform(delete("/api/cursos/1"))
+        mockMvc.perform(delete("/api/cursos/1").header(USUARIO, "2"))
                 .andExpect(status().isNoContent());
 
-        verify(service).eliminar(1L);
+        verify(service).eliminar(1L, 2L);
     }
 
     @Test
     void eliminarInexistenteDevuelve404() throws Exception {
-        doThrow(new RecursoNoEncontradoException("Curso con id 9 no encontrado")).when(service).eliminar(9L);
+        doThrow(new RecursoNoEncontradoException("Curso con id 9 no encontrado")).when(service).eliminar(9L, 2L);
 
-        mockMvc.perform(delete("/api/cursos/9"))
+        mockMvc.perform(delete("/api/cursos/9").header(USUARIO, "2"))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void eliminarConInscripcionesDevuelve409() throws Exception {
         doThrow(new ConflictoException("El curso con id 1 tiene inscripciones y no se puede eliminar"))
-                .when(service).eliminar(1L);
+                .when(service).eliminar(1L, 2L);
 
-        mockMvc.perform(delete("/api/cursos/1"))
+        mockMvc.perform(delete("/api/cursos/1").header(USUARIO, "2"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.mensaje").value("El curso con id 1 tiene inscripciones y no se puede eliminar"));
+    }
+
+    // ---- Permisos (M17) ----
+
+    @Test
+    void crearSinCabeceraDevuelve401() throws Exception {
+        mockMvc.perform(post("/api/cursos").contentType(MediaType.APPLICATION_JSON).content(JSON_VALIDO))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.mensaje").value("Falta la cabecera X-Usuario-Id"));
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void actualizarSinCabeceraDevuelve401() throws Exception {
+        mockMvc.perform(put("/api/cursos/1").contentType(MediaType.APPLICATION_JSON).content(JSON_VALIDO))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void eliminarSinCabeceraDevuelve401() throws Exception {
+        mockMvc.perform(delete("/api/cursos/1"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void cabeceraNoNumericaDevuelve400() throws Exception {
+        mockMvc.perform(delete("/api/cursos/1").header(USUARIO, "abc"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void crearComoClienteDevuelve403() throws Exception {
+        when(service.crear(any(CursoRequest.class), eq(3L)))
+                .thenThrow(new AccesoDenegadoException("Solo un chef o un administrador puede crear cursos"));
+
+        mockMvc.perform(post("/api/cursos").header(USUARIO, "3")
+                        .contentType(MediaType.APPLICATION_JSON).content(JSON_VALIDO))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.mensaje").value("Solo un chef o un administrador puede crear cursos"));
+    }
+
+    @Test
+    void crearSinChefEsValido() throws Exception {
+        when(service.crear(any(CursoRequest.class), eq(2L))).thenReturn(respuestaEjemplo());
+        String sinChef = JSON_VALIDO.replace("\"chef\":\"Chef Sofía Lombardi\",", "");
+
+        mockMvc.perform(post("/api/cursos").header(USUARIO, "2")
+                        .contentType(MediaType.APPLICATION_JSON).content(sinChef))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void respuestaIncluyeAutorId() throws Exception {
+        CursoResponse r = respuestaEjemplo();
+        r.setAutorId(2L);
+        when(service.obtener(1L)).thenReturn(r);
+
+        mockMvc.perform(get("/api/cursos/1"))
+                .andExpect(jsonPath("$.autorId").value(2));
+    }
+
+    @Test
+    void editarAjenoDevuelve403() throws Exception {
+        when(service.actualizar(eq(1L), any(CursoRequest.class), eq(5L)))
+                .thenThrow(new AccesoDenegadoException("Solo el autor o un administrador puede editar este curso"));
+
+        mockMvc.perform(put("/api/cursos/1").header(USUARIO, "5")
+                        .contentType(MediaType.APPLICATION_JSON).content(JSON_VALIDO))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void eliminarAjenoDevuelve403() throws Exception {
+        doThrow(new AccesoDenegadoException("Solo el autor o un administrador puede eliminar este curso"))
+                .when(service).eliminar(1L, 5L);
+
+        mockMvc.perform(delete("/api/cursos/1").header(USUARIO, "5"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.mensaje").value("Solo el autor o un administrador puede eliminar este curso"));
+    }
+
+    @Test
+    void eliminarComoAdminDevuelve204() throws Exception {
+        mockMvc.perform(delete("/api/cursos/1").header(USUARIO, "4"))
+                .andExpect(status().isNoContent());
+        verify(service).eliminar(1L, 4L);
+    }
+
+    @Test
+    void msUsuariosCaidoDevuelve503() throws Exception {
+        when(service.crear(any(CursoRequest.class), eq(2L)))
+                .thenThrow(new ServicioNoDisponibleException("No se pudo verificar el usuario: ms-usuarios no está disponible. Intenta más tarde.", null));
+
+        mockMvc.perform(post("/api/cursos").header(USUARIO, "2")
+                        .contentType(MediaType.APPLICATION_JSON).content(JSON_VALIDO))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.status").value(503))
+                .andExpect(jsonPath("$.mensaje").value(
+                        "No se pudo verificar el usuario: ms-usuarios no está disponible. Intenta más tarde."));
     }
 }
