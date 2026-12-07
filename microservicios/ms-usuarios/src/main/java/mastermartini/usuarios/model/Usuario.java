@@ -58,4 +58,13 @@ public class Usuario {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private Rol rol = Rol.CLIENTE;
+
+    @Column(length = 60)
+    private String region;
+
+    @Column(length = 60)
+    private String comuna;
+
+    @Column(length = 150)
+    private String direccion;
 }

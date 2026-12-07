@@ -68,6 +68,9 @@ public class UsuarioService {
         usuario.setTipoNegocio(req.getTipoNegocio());
         usuario.setTamanoNegocio(req.getTamanoNegocio());
         usuario.setIntereses(req.getIntereses());
+        usuario.setRegion(req.getRegion());
+        usuario.setComuna(req.getComuna());
+        usuario.setDireccion(req.getDireccion());
         usuario.setCorreo(correo);
         usuario.setHandle(handle);
         usuario.setClave(passwordEncoder.encode(req.getClave()));
@@ -100,6 +103,9 @@ public class UsuarioService {
         if (req.getTipoNegocio() != null) usuario.setTipoNegocio(req.getTipoNegocio());
         if (req.getTamanoNegocio() != null) usuario.setTamanoNegocio(req.getTamanoNegocio());
         if (req.getIntereses() != null) usuario.setIntereses(req.getIntereses());
+        if (req.getRegion() != null) usuario.setRegion(req.getRegion());
+        if (req.getComuna() != null) usuario.setComuna(req.getComuna());
+        if (req.getDireccion() != null) usuario.setDireccion(req.getDireccion());
 
         if (!estaVacio(req.getClave())) {
             usuario.setClave(passwordEncoder.encode(req.getClave()));

@@ -51,13 +51,14 @@ class UsuarioServiceTest {
     private Usuario usuarioDemo() {
         return new Usuario(3L, "Demo Martini", "@demomartini", "demo@mastermartini.cl",
                 encoder.encode("Martini123"), "+56955556666", "11.111.111-1", "Emprendedor", "Micro",
-                "Gelato", LocalDateTime.of(2026, 11, 1, 10, 0), Rol.CLIENTE);
+                "Gelato", LocalDateTime.of(2026, 11, 1, 10, 0), Rol.CLIENTE,
+                null, null, null);
     }
 
     private Usuario usuarioConRol(Long id, Rol rol) {
         return new Usuario(id, "Usuario " + id, "@usuario" + id, "usuario" + id + "@correo.cl",
                 encoder.encode("Clave123"), null, null, null, null, null,
-                LocalDateTime.of(2026, 11, 1, 10, 0), rol);
+                LocalDateTime.of(2026, 11, 1, 10, 0), rol, null, null, null);
     }
 
     private UsuarioRequest requestNuevo() {
@@ -177,6 +178,44 @@ class UsuarioServiceTest {
         assertThat(existente.getClave()).isEqualTo(hashAnterior);
         assertThat(r.getRut()).isEqualTo("11.111.111-1");
         assertThat(r.getTamanoNegocio()).isEqualTo("Micro");
+    }
+
+    @Test
+    void crearGuardaRegionComunaYDireccion() {
+        when(repo.existsByCorreoIgnoreCase("ana@correo.cl")).thenReturn(false);
+        when(repo.existsByHandleIgnoreCase(any())).thenReturn(false);
+        simularGuardado();
+
+        UsuarioRequest req = requestNuevo();
+        req.setRegion("Región de Valparaíso");
+        req.setComuna("Viña del Mar");
+        req.setDireccion("Av. Libertad 123");
+        UsuarioResponse r = service.crear(req);
+
+        assertThat(r.getRegion()).isEqualTo("Región de Valparaíso");
+        assertThat(r.getComuna()).isEqualTo("Viña del Mar");
+        assertThat(r.getDireccion()).isEqualTo("Av. Libertad 123");
+    }
+
+    @Test
+    void actualizarCambiaDireccionYSinEllaLaConserva() {
+        Usuario existente = usuarioDemo();
+        existente.setRegion("Región de Valparaíso");
+        existente.setComuna("Viña del Mar");
+        existente.setDireccion("Av. Libertad 123");
+        when(repo.findById(3L)).thenReturn(Optional.of(existente));
+        simularGuardado();
+
+        UsuarioResponse sinDireccion = service.actualizar(3L, UsuarioRequest.builder()
+                .nombre("Demo Martini").correo("demo@mastermartini.cl").build());
+        assertThat(sinDireccion.getComuna()).isEqualTo("Viña del Mar");
+
+        UsuarioResponse r = service.actualizar(3L, UsuarioRequest.builder()
+                .nombre("Demo Martini").correo("demo@mastermartini.cl")
+                .region("Región del Biobío").comuna("Concepción").direccion("Barros Arana 456").build());
+        assertThat(r.getRegion()).isEqualTo("Región del Biobío");
+        assertThat(r.getComuna()).isEqualTo("Concepción");
+        assertThat(r.getDireccion()).isEqualTo("Barros Arana 456");
     }
 
     @Test

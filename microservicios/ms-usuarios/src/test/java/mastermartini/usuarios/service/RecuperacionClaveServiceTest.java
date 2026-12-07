@@ -55,7 +55,8 @@ class RecuperacionClaveServiceTest {
 
     private Usuario usuarioDemo() {
         return new Usuario(3L, "Demo Martini", "@demomartini", CORREO, encoder.encode("Martini123"),
-                null, null, null, null, null, LocalDateTime.of(2026, 11, 1, 10, 0), Rol.CLIENTE);
+                null, null, null, null, null, LocalDateTime.of(2026, 11, 1, 10, 0), Rol.CLIENTE,
+                null, null, null);
     }
 
     private CodigoRecuperacion codigo(Usuario usuario, String valor, LocalDateTime expiracion) {

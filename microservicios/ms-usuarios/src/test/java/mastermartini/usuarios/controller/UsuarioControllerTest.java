@@ -56,7 +56,8 @@ class UsuarioControllerTest {
     private UsuarioResponse respuestaEjemplo() {
         return new UsuarioResponse(1L, "Ana Pérez", "@chefana", "ana@correo.cl", "+56911112222",
                 "12.345.678-5", "Pastelería", "Pequeña", "Gelato,Chocolatería",
-                LocalDateTime.of(2026, 11, 30, 12, 0), Rol.CLIENTE);
+                LocalDateTime.of(2026, 11, 30, 12, 0), Rol.CLIENTE,
+                "Región Metropolitana de Santiago", "Providencia", "Av. Providencia 1234");
     }
 
     private UsuarioResponse respuestaConRol(Rol rol) {
@@ -103,6 +104,26 @@ class UsuarioControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.correo").value("ana@correo.cl"));
+    }
+
+    @Test
+    void crearDevuelveRegionComunaYDireccion() throws Exception {
+        when(service.crear(any(UsuarioRequest.class))).thenReturn(respuestaEjemplo());
+
+        mockMvc.perform(post("/api/usuarios").contentType(MediaType.APPLICATION_JSON).content(JSON_VALIDO))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.region").value("Región Metropolitana de Santiago"))
+                .andExpect(jsonPath("$.comuna").value("Providencia"))
+                .andExpect(jsonPath("$.direccion").value("Av. Providencia 1234"));
+    }
+
+    @Test
+    void crearConComunaMuyLargaDevuelve400() throws Exception {
+        String json = JSON_VALIDO.replace("\"intereses\"", "\"comuna\":\"" + "x".repeat(61) + "\",\"intereses\"");
+
+        mockMvc.perform(post("/api/usuarios").contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.comuna").exists());
     }
 
     @Test

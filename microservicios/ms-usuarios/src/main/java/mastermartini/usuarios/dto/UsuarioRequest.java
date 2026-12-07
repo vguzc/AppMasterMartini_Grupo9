@@ -44,4 +44,13 @@ public class UsuarioRequest {
 
     @Size(max = 500, message = "Los intereses no pueden superar 500 caracteres")
     private String intereses;
+
+    @Size(max = 60, message = "La región no puede superar 60 caracteres")
+    private String region;
+
+    @Size(max = 60, message = "La comuna no puede superar 60 caracteres")
+    private String comuna;
+
+    @Size(max = 150, message = "La dirección no puede superar 150 caracteres")
+    private String direccion;
 }

@@ -1,0 +1,3 @@
+ALTER TABLE usuarios ADD COLUMN region VARCHAR(60);
+ALTER TABLE usuarios ADD COLUMN comuna VARCHAR(60);
+ALTER TABLE usuarios ADD COLUMN direccion VARCHAR(150);

@@ -50,6 +50,21 @@ class UsuariosIntegracionTest {
     }
 
     @Test
+    void registroGuardaLaDireccionYUsuariosSemillaQuedanSinElla() {
+        UsuarioResponse nuevo = service.crear(UsuarioRequest.builder()
+                .nombre("Tomás Rojas").correo("tomas.direccion@correo.cl").clave("Helado2026")
+                .region("Región de Los Lagos").comuna("Puerto Varas").direccion("San José 321").build());
+
+        UsuarioResponse leido = login("tomas.direccion@correo.cl", "Helado2026");
+        assertThat(leido.getId()).isEqualTo(nuevo.getId());
+        assertThat(leido.getRegion()).isEqualTo("Región de Los Lagos");
+        assertThat(leido.getComuna()).isEqualTo("Puerto Varas");
+        assertThat(leido.getDireccion()).isEqualTo("San José 321");
+
+        assertThat(login("demo@mastermartini.cl", "Martini123").getComuna()).isNull();
+    }
+
+    @Test
     void registroCreaClienteYAdminLoAscendeAChef() {
         UsuarioResponse nuevo = service.crear(UsuarioRequest.builder()
                 .nombre("Sofía Muñoz").correo("sofia.integracion@correo.cl").clave("Helado2026").build());

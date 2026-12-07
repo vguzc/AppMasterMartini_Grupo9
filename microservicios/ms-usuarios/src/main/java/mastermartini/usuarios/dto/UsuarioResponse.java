@@ -24,11 +24,15 @@ public class UsuarioResponse {
     private String intereses;
     private LocalDateTime fechaRegistro;
     private Rol rol;
+    private String region;
+    private String comuna;
+    private String direccion;
 
     public static UsuarioResponse desde(Usuario u) {
         return new UsuarioResponse(
                 u.getId(), u.getNombre(), u.getHandle(), u.getCorreo(),
                 u.getTelefono(), u.getRut(), u.getTipoNegocio(), u.getTamanoNegocio(),
-                u.getIntereses(), u.getFechaRegistro(), u.getRol());
+                u.getIntereses(), u.getFechaRegistro(), u.getRol(),
+                u.getRegion(), u.getComuna(), u.getDireccion());
     }
 }
