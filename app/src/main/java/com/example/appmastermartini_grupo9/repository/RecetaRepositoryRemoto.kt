@@ -14,12 +14,12 @@ class RecetaRepositoryRemoto(
     override suspend fun obtenerReceta(id: Long): Result<RecetaDto> =
         llamadaSegura { api.obtener(id) }
 
-    override suspend fun crearReceta(request: RecetaRequest): Result<RecetaDto> =
-        llamadaSegura { api.crear(request) }
+    override suspend fun crearReceta(request: RecetaRequest, usuarioId: Long): Result<RecetaDto> =
+        llamadaSegura { api.crear(request, usuarioId) }
 
-    override suspend fun actualizarReceta(id: Long, request: RecetaRequest): Result<RecetaDto> =
-        llamadaSegura { api.actualizar(id, request) }
+    override suspend fun actualizarReceta(id: Long, request: RecetaRequest, usuarioId: Long): Result<RecetaDto> =
+        llamadaSegura { api.actualizar(id, request, usuarioId) }
 
-    override suspend fun eliminarReceta(id: Long): Result<Unit> =
-        llamadaSinCuerpo { api.eliminar(id) }
+    override suspend fun eliminarReceta(id: Long, usuarioId: Long): Result<Unit> =
+        llamadaSinCuerpo { api.eliminar(id, usuarioId) }
 }

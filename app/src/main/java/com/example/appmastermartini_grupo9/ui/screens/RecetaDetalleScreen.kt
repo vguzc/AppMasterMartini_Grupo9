@@ -105,7 +105,7 @@ fun RecetaDetalleScreen(
     val listaComentarios = hiloAsociado?.comentarios ?: emptyList()
     var nuevoComentarioTexto by remember { mutableStateOf("") }
     var confirmarEliminarReceta by remember { mutableStateOf(false) }
-    val puedeEliminarReceta = rol.puedeEliminarReceta(receta.esPropiaUsuario, receta.esOficialMartini)
+    val puedeEliminarReceta = rol.puedeEliminarReceta(receta.esPropiaUsuario)
 
     if (confirmarEliminarReceta) {
         AlertDialog(

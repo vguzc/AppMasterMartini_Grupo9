@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.appmastermartini_grupo9.data.remote.dto.RecetaDto
 import com.example.appmastermartini_grupo9.model.RecetaFormulario
+import com.example.appmastermartini_grupo9.model.Rol
 import com.example.appmastermartini_grupo9.model.ValidadorReceta
 import com.example.appmastermartini_grupo9.repository.RecetaRepository
 import com.example.appmastermartini_grupo9.repository.RecetaRepositoryRemoto
@@ -21,8 +22,21 @@ data class RecetasUiState(
     val mensaje: String? = null,
     val guardando: Boolean = false,
     val guardadoExitoso: Boolean = false,
-    val formulario: RecetaFormulario = RecetaFormulario()
-)
+    val formulario: RecetaFormulario = RecetaFormulario(),
+    val usuarioId: Long? = null,
+    val rol: Rol = Rol.INVITADO
+) {
+    /** Sin id remoto no hay cabecera `X-Usuario-Id` que mandar: no se puede escribir. */
+    val puedeCrear: Boolean get() = usuarioId != null && rol.puedePublicar
+
+    fun esPropia(receta: RecetaDto): Boolean = usuarioId != null && receta.autorId == usuarioId
+
+    fun puedeEditar(receta: RecetaDto): Boolean = usuarioId != null && rol.puedeEditarReceta(esPropia(receta))
+
+    fun puedeEliminar(receta: RecetaDto): Boolean = usuarioId != null && rol.puedeEliminarReceta(esPropia(receta))
+}
+
+const val MENSAJE_SIN_PERMISO_RECETA = "No tienes permiso para hacer eso con esta receta"
 
 class RecetasRemotasViewModel(
     private val repository: RecetaRepository = RecetaRepositoryRemoto()
@@ -30,6 +44,11 @@ class RecetasRemotasViewModel(
 
     private val _uiState = MutableStateFlow(RecetasUiState())
     val uiState: StateFlow<RecetasUiState> = _uiState.asStateFlow()
+
+    /** Lo llama MainActivity con el id de ms-usuarios y el rol de la sesión (null/INVITADO al cerrarla). */
+    fun establecerSesion(usuarioId: Long?, rol: Rol) {
+        _uiState.update { it.copy(usuarioId = usuarioId, rol = rol) }
+    }
 
     fun cargarRecetas() {
         viewModelScope.launch {
@@ -63,17 +82,29 @@ class RecetasRemotasViewModel(
         return errores.isEmpty()
     }
 
-    fun guardarReceta(autorNombre: String, autorId: Long? = null) {
+    fun guardarReceta() {
+        val estado = _uiState.value
+        val form = estado.formulario
+        val usuarioId = estado.usuarioId
+        val permitido = if (form.id == null) {
+            estado.puedeCrear
+        } else {
+            estado.recetas.find { it.id == form.id }?.let { estado.puedeEditar(it) }
+                ?: (usuarioId != null && estado.rol.puedeEditarReceta(esPropia = false))
+        }
+        if (usuarioId == null || !permitido) {
+            _uiState.update { it.copy(mensaje = MENSAJE_SIN_PERMISO_RECETA) }
+            return
+        }
         if (!validarFormulario()) return
-        val form = _uiState.value.formulario
-        val request = form.aRequest(autorNombre, autorId)
+        val request = form.aRequest()
 
         viewModelScope.launch {
             _uiState.update { it.copy(guardando = true) }
             val resultado = if (form.id == null) {
-                repository.crearReceta(request)
+                repository.crearReceta(request, usuarioId)
             } else {
-                repository.actualizarReceta(form.id, request)
+                repository.actualizarReceta(form.id, request, usuarioId)
             }
             resultado
                 .onSuccess {
@@ -88,8 +119,15 @@ class RecetasRemotasViewModel(
     }
 
     fun eliminarReceta(id: Long) {
+        val estado = _uiState.value
+        val usuarioId = estado.usuarioId
+        val receta = estado.recetas.find { it.id == id }
+        if (usuarioId == null || receta == null || !estado.puedeEliminar(receta)) {
+            _uiState.update { it.copy(mensaje = MENSAJE_SIN_PERMISO_RECETA) }
+            return
+        }
         viewModelScope.launch {
-            repository.eliminarReceta(id)
+            repository.eliminarReceta(id, usuarioId)
                 .onSuccess {
                     _uiState.update { estado ->
                         estado.copy(

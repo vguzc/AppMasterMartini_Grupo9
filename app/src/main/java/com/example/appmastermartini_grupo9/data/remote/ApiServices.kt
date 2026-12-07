@@ -69,13 +69,23 @@ interface RecetaApiService {
     suspend fun obtener(@Path("id") id: Long): Response<RecetaDto>
 
     @POST("api/recetas")
-    suspend fun crear(@Body request: RecetaRequest): Response<RecetaDto>
+    suspend fun crear(
+        @Body request: RecetaRequest,
+        @Header("X-Usuario-Id") usuarioId: Long
+    ): Response<RecetaDto>
 
     @PUT("api/recetas/{id}")
-    suspend fun actualizar(@Path("id") id: Long, @Body request: RecetaRequest): Response<RecetaDto>
+    suspend fun actualizar(
+        @Path("id") id: Long,
+        @Body request: RecetaRequest,
+        @Header("X-Usuario-Id") usuarioId: Long
+    ): Response<RecetaDto>
 
     @DELETE("api/recetas/{id}")
-    suspend fun eliminar(@Path("id") id: Long): Response<Unit>
+    suspend fun eliminar(
+        @Path("id") id: Long,
+        @Header("X-Usuario-Id") usuarioId: Long
+    ): Response<Unit>
 }
 
 interface CursoApiService {

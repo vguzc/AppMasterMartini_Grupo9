@@ -117,6 +117,7 @@ class MainActivity : ComponentActivity() {
             val postresViewModel: PostresViewModel = viewModel()
             val nombreSesion by mainViewModel.nombreUsuario.collectAsState()
             val usuarioIdRemoto by mainViewModel.usuarioIdRemoto.collectAsState()
+            val rolSesion by mainViewModel.rol.collectAsState()
             val propietarioContenido by mainViewModel.propietarioContenido.collectAsState()
 
             val modoOscuroDataStore by estadoViewModel.activo.collectAsState()
@@ -147,6 +148,9 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(usuarioIdRemoto) {
                 cursosViewModel.establecerUsuario(usuarioIdRemoto)
+            }
+            LaunchedEffect(usuarioIdRemoto, rolSesion) {
+                recetasRemotasViewModel.establecerSesion(usuarioIdRemoto, rolSesion)
             }
             LaunchedEffect(nombreSesion) {
                 cursosViewModel.establecerNombre(nombreSesion)
@@ -381,8 +385,6 @@ class MainActivity : ComponentActivity() {
                         composable(route = Screen.RecetaForm.route) {
                             RecetaFormScreen(
                                 viewModel = recetasRemotasViewModel,
-                                autorNombre = nombreSesion,
-                                autorId = usuarioIdRemoto,
                                 onClose = { navController.popBackStack() }
                             )
                         }

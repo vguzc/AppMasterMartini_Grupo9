@@ -24,7 +24,7 @@ data class RecetaFormulario(
 ) {
     val esEdicion: Boolean get() = id != null
 
-    fun aRequest(autorNombre: String, autorId: Long?): RecetaRequest = RecetaRequest(
+    fun aRequest(): RecetaRequest = RecetaRequest(
         titulo = titulo.trim(),
         descripcion = descripcion.trim(),
         categoria = categoria,
@@ -33,9 +33,7 @@ data class RecetaFormulario(
         dificultad = dificultad,
         ingredientes = limpiarLineas(ingredientes),
         pasos = limpiarLineas(pasos),
-        productoMartini = productoMartini,
-        autorNombre = autorNombre.ifBlank { "Invitado" },
-        autorId = autorId
+        productoMartini = productoMartini
     )
 
     companion object {

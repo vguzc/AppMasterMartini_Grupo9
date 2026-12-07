@@ -15,6 +15,7 @@ data class RecetaDto(
     val productoMartini: String? = null,
     val autorNombre: String? = null,
     val autorId: Long? = null,
+    val oficial: Boolean = false,
     val fechaCreacion: String? = null,
     val fechaActualizacion: String? = null
 )
@@ -28,9 +29,7 @@ data class RecetaRequest(
     val dificultad: String,
     val ingredientes: String,
     val pasos: String,
-    val productoMartini: String,
-    val autorNombre: String,
-    val autorId: Long? = null
+    val productoMartini: String
 )
 
 

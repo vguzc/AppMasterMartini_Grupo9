@@ -130,7 +130,7 @@ class RecetasDescubreViewModel(
 
     fun eliminarReceta(recetaId: Int, rol: Rol): Boolean {
         val receta = obtenerRecetaPorId(recetaId) ?: return false
-        if (!rol.puedeEliminarReceta(receta.esPropiaUsuario, receta.esOficialMartini)) return false
+        if (!rol.puedeEliminarReceta(receta.esPropiaUsuario)) return false
         _uiState.update { estado -> estado.copy(recetas = estado.recetas.filterNot { it.id == recetaId }) }
         return true
     }

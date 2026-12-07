@@ -114,16 +114,18 @@ fun RecetarioNubeScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = {
-                    viewModel.nuevoFormulario()
-                    onNuevaReceta()
-                },
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("Nueva receta") },
-                containerColor = MartiniGreen,
-                contentColor = Color.White
-            )
+            if (estado.puedeCrear) {
+                ExtendedFloatingActionButton(
+                    onClick = {
+                        viewModel.nuevoFormulario()
+                        onNuevaReceta()
+                    },
+                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    text = { Text("Nueva receta") },
+                    containerColor = MartiniGreen,
+                    contentColor = Color.White
+                )
+            }
         }
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
@@ -158,7 +160,11 @@ fun RecetarioNubeScreen(
                     )
 
                     estado.recetas.isEmpty() -> Text(
-                        "Aún no hay recetas en esta categoría.\nToca \"Nueva receta\" para publicar la primera.",
+                        if (estado.puedeCrear) {
+                            "Aún no hay recetas en esta categoría.\nToca \"Nueva receta\" para publicar la primera."
+                        } else {
+                            "Aún no hay recetas en esta categoría."
+                        },
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(32.dp)
                     )
@@ -174,8 +180,8 @@ fun RecetarioNubeScreen(
                                 onEditar = {
                                     viewModel.editarReceta(receta)
                                     onEditarReceta()
-                                },
-                                onEliminar = { recetaAEliminar = receta }
+                                }.takeIf { estado.puedeEditar(receta) },
+                                onEliminar = { recetaAEliminar = receta }.takeIf { estado.puedeEliminar(receta) }
                             )
                         }
                     }
@@ -208,8 +214,8 @@ fun RecetarioNubeScreen(
 @Composable
 private fun TarjetaRecetaServidor(
     receta: RecetaDto,
-    onEditar: () -> Unit,
-    onEliminar: () -> Unit
+    onEditar: (() -> Unit)?,
+    onEliminar: (() -> Unit)?
 ) {
     var expandida by rememberSaveable(receta.id) { mutableStateOf(false) }
 
@@ -233,15 +239,22 @@ private fun TarjetaRecetaServidor(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                IconButton(onClick = onEditar) {
-                    Icon(Icons.Default.Edit, contentDescription = "Editar receta", tint = MartiniGreen)
+                if (onEditar != null) {
+                    IconButton(onClick = onEditar) {
+                        Icon(Icons.Default.Edit, contentDescription = "Editar receta", tint = MartiniGreen)
+                    }
                 }
-                IconButton(onClick = onEliminar) {
-                    Icon(Icons.Default.Delete, contentDescription = "Eliminar receta", tint = MaterialTheme.colorScheme.error)
+                if (onEliminar != null) {
+                    IconButton(onClick = onEliminar) {
+                        Icon(Icons.Default.Delete, contentDescription = "Eliminar receta", tint = MaterialTheme.colorScheme.error)
+                    }
                 }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (receta.oficial) {
+                    SuggestionChip(onClick = {}, label = { Text("✓ Martini", color = MartiniGreen, fontWeight = FontWeight.Bold) })
+                }
                 SuggestionChip(onClick = {}, label = { Text(receta.categoria) })
                 receta.dificultad?.let { SuggestionChip(onClick = {}, label = { Text(it) }) }
                 receta.productoMartini?.let { SuggestionChip(onClick = {}, label = { Text(it) }) }

@@ -42,14 +42,22 @@ class RolTest {
     }
 
     @Test
-    fun `eliminar receta segun el rol, si es propia y si es oficial`() {
-        Rol.asignables.forEach { assertTrue(it.puedeEliminarReceta(esPropia = true, esOficial = false)) }
-        assertTrue(Rol.CHEF.puedeEliminarReceta(esPropia = true, esOficial = true))
-        assertFalse(Rol.INVITADO.puedeEliminarReceta(esPropia = true, esOficial = false))
-        assertFalse(Rol.CLIENTE.puedeEliminarReceta(esPropia = false, esOficial = false))
-        assertFalse(Rol.CHEF.puedeEliminarReceta(esPropia = false, esOficial = false))
-        assertTrue(Rol.ADMIN.puedeEliminarReceta(esPropia = false, esOficial = false))
-        assertFalse(Rol.ADMIN.puedeEliminarReceta(esPropia = false, esOficial = true))
+    fun `editar y eliminar receta segun rol x propia o ajena`() {
+        // rol, propia, permitido (decisión M16: el autor con sesión o un ADMIN)
+        val tabla = listOf(
+            Triple(Rol.INVITADO, true, false),
+            Triple(Rol.INVITADO, false, false),
+            Triple(Rol.CLIENTE, true, true),
+            Triple(Rol.CLIENTE, false, false),
+            Triple(Rol.CHEF, true, true),
+            Triple(Rol.CHEF, false, false),
+            Triple(Rol.ADMIN, true, true),
+            Triple(Rol.ADMIN, false, true)
+        )
+        tabla.forEach { (rol, propia, esperado) ->
+            assertEquals("editar $rol propia=$propia", esperado, rol.puedeEditarReceta(propia))
+            assertEquals("eliminar $rol propia=$propia", esperado, rol.puedeEliminarReceta(propia))
+        }
     }
 
     @Test

@@ -41,11 +41,9 @@ class ValidadorRecetaTest {
 
     @Test
     fun `aRequest convierte textos a numeros y limpia lineas vacias`() {
-        val request = valido.copy(ingredientes = " Ariba \n\n Decor Up ", porciones = " 8 ").aRequest("", 3)
+        val request = valido.copy(ingredientes = " Ariba \n\n Decor Up ", porciones = " 8 ").aRequest()
         assertEquals(8, request.porciones)
         assertEquals("Ariba\nDecor Up", request.ingredientes)
-        assertEquals("Invitado", request.autorNombre)
-        assertEquals(3L, request.autorId)
     }
 
     @Test

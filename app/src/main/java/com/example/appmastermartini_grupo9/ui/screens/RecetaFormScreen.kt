@@ -50,8 +50,6 @@ import com.example.appmastermartini_grupo9.viewmodel.RecetasRemotasViewModel
 @Composable
 fun RecetaFormScreen(
     viewModel: RecetasRemotasViewModel,
-    autorNombre: String,
-    autorId: Long?,
     onClose: () -> Unit
 ) {
     val estado by viewModel.uiState.collectAsState()
@@ -155,7 +153,7 @@ fun RecetaFormScreen(
             )
 
             Button(
-                onClick = { viewModel.guardarReceta(autorNombre, autorId) },
+                onClick = { viewModel.guardarReceta() },
                 enabled = !estado.guardando,
                 colors = ButtonDefaults.buttonColors(containerColor = MartiniGreen),
                 modifier = Modifier.fillMaxWidth().height(54.dp)

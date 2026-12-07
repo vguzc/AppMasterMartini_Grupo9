@@ -135,7 +135,7 @@ class RecetasDescubreViewModelTest {
 
         assertFalse(viewModel.eliminarReceta(ajena.id, Rol.CLIENTE))
         assertFalse(viewModel.eliminarReceta(ajena.id, Rol.CHEF))
-        assertFalse(viewModel.eliminarReceta(oficial.id, Rol.ADMIN))
+        assertFalse(viewModel.eliminarReceta(oficial.id, Rol.CHEF))
         assertFalse(viewModel.eliminarReceta(propia.id, Rol.INVITADO))
         assertFalse(viewModel.eliminarReceta(-1, Rol.ADMIN))
         assertNotNull(viewModel.obtenerRecetaPorId(ajena.id))
@@ -144,6 +144,7 @@ class RecetasDescubreViewModelTest {
         assertTrue(viewModel.eliminarReceta(propia.id, Rol.CLIENTE))
         assertNull(viewModel.obtenerRecetaPorId(ajena.id))
         assertNull(viewModel.obtenerRecetaPorId(propia.id))
+        assertTrue(viewModel.eliminarReceta(oficial.id, Rol.ADMIN))
     }
 
     @Test

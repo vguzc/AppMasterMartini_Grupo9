@@ -23,7 +23,7 @@ class RecetaRepositoryTest {
     private val request = RecetaRequest(
         titulo = "Croissant Maxime", descripcion = "", categoria = "Bollería", porciones = 12,
         tiempoMinutos = 240, dificultad = "Avanzada", ingredientes = "Harina", pasos = "Laminar",
-        productoMartini = "Maxime", autorNombre = "Chef"
+        productoMartini = "Maxime"
     )
 
     @Before
@@ -73,53 +73,66 @@ class RecetaRepositoryTest {
 
     @Test
     fun `crearReceta devuelve la receta creada con id`() = runTest {
-        coEvery { api.crear(request) } returns Response.success(201, TestData.receta(10, "Croissant Maxime"))
+        coEvery { api.crear(request, 7) } returns Response.success(201, TestData.receta(10, "Croissant Maxime"))
 
-        val resultado = repository.crearReceta(request)
+        val resultado = repository.crearReceta(request, 7)
 
         assertEquals(10L, resultado.getOrNull()?.id)
+        coVerify(exactly = 1) { api.crear(request, 7) }
     }
 
     @Test
     fun `crearReceta con error de validacion junta los mensajes por campo`() = runTest {
-        coEvery { api.crear(any()) } returns TestData.errorHttp(
+        coEvery { api.crear(any(), any()) } returns TestData.errorHttp(
             400, """{"status":400,"mensaje":"Datos inválidos","errores":{"titulo":"El título es obligatorio"}}"""
         )
 
-        val resultado = repository.crearReceta(request)
+        val resultado = repository.crearReceta(request, 7)
 
         assertEquals("El título es obligatorio", resultado.exceptionOrNull()?.message)
     }
 
     @Test
     fun `actualizarReceta llama PUT con el id correcto`() = runTest {
-        coEvery { api.actualizar(5, request) } returns Response.success(TestData.receta(5))
+        coEvery { api.actualizar(5, request, 7) } returns Response.success(TestData.receta(5))
 
-        val resultado = repository.actualizarReceta(5, request)
+        val resultado = repository.actualizarReceta(5, request, 7)
 
         assertTrue(resultado.isSuccess)
-        coVerify { api.actualizar(5, request) }
+        coVerify { api.actualizar(5, request, 7) }
     }
 
     @Test
     fun `eliminarReceta exitosa con 204 sin cuerpo`() = runTest {
-        coEvery { api.eliminar(3) } returns Response.success(204, Unit)
+        coEvery { api.eliminar(3, 4) } returns Response.success(204, Unit)
 
-        assertTrue(repository.eliminarReceta(3).isSuccess)
+        assertTrue(repository.eliminarReceta(3, 4).isSuccess)
+        coVerify(exactly = 1) { api.eliminar(3, 4) }
+    }
+
+    @Test
+    fun `eliminarReceta ajena devuelve el mensaje del 403`() = runTest {
+        coEvery { api.eliminar(3, 7) } returns TestData.errorHttp(
+            403, """{"status":403,"mensaje":"Solo el autor o un administrador puede eliminar esta receta"}"""
+        )
+
+        val resultado = repository.eliminarReceta(3, 7)
+
+        assertEquals("Solo el autor o un administrador puede eliminar esta receta", resultado.exceptionOrNull()?.message)
     }
 
     @Test
     fun `eliminarReceta inexistente falla`() = runTest {
-        coEvery { api.eliminar(3) } returns TestData.errorHttp(404, """{"status":404,"mensaje":"No existe"}""")
+        coEvery { api.eliminar(3, 4) } returns TestData.errorHttp(404, """{"status":404,"mensaje":"No existe"}""")
 
-        assertEquals("No existe", repository.eliminarReceta(3).exceptionOrNull()?.message)
+        assertEquals("No existe", repository.eliminarReceta(3, 4).exceptionOrNull()?.message)
     }
 
     @Test
     fun `eliminarReceta sin conexion falla con mensaje amigable`() = runTest {
-        coEvery { api.eliminar(any()) } throws IOException()
+        coEvery { api.eliminar(any(), any()) } throws IOException()
 
-        assertEquals(MENSAJE_SIN_CONEXION, repository.eliminarReceta(1).exceptionOrNull()?.message)
+        assertEquals(MENSAJE_SIN_CONEXION, repository.eliminarReceta(1, 4).exceptionOrNull()?.message)
     }
 
     @Test

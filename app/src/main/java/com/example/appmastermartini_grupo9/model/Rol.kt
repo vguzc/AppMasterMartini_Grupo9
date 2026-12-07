@@ -16,8 +16,10 @@ enum class Rol(val etiqueta: String) {
 
     val puedeCambiarRoles: Boolean get() = this == ADMIN
 
-    fun puedeEliminarReceta(esPropia: Boolean, esOficial: Boolean): Boolean =
-        (esPropia && this != INVITADO) || (puedeModerar && !esOficial)
+    /** Autor con sesión o ADMIN (decisión M16; el admin también puede con recetas oficiales). */
+    fun puedeEditarReceta(esPropia: Boolean): Boolean = (esPropia && this != INVITADO) || this == ADMIN
+
+    fun puedeEliminarReceta(esPropia: Boolean): Boolean = puedeEditarReceta(esPropia)
 
     val puedeEliminarComentariosAjenos: Boolean get() = puedeModerar
 

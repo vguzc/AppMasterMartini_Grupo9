@@ -234,13 +234,13 @@ Guarda el catálogo de cursos (7 cursos en 2–3 módulos cada uno, 38 lecciones
 
 ## 🧪 Pruebas Unitarias (JUnit 4 + MockK + kotlinx-coroutines-test)
 
-**228 pruebas · 94,9% de cobertura de líneas en la lógica** (paquetes `viewmodel`, `repository`, `model`, `ui/utils`; 98,6% sin `CertificadoPdf.kt`, que usa `PdfDocument` de Android y no corre en la JVM; `viewmodel` sola: 98,8%) **y 89% en la persistencia local** (paquete `data`, sin `data/remote`).
+**235 pruebas · 94,9% de cobertura de líneas en la lógica** (paquetes `viewmodel`, `repository`, `model`, `ui/utils`; 98,6% sin `CertificadoPdf.kt`, que usa `PdfDocument` de Android y no corre en la JVM; `viewmodel` sola: 98,8%) **y 89% en la persistencia local** (paquete `data`, sin `data/remote`).
 
 | Archivo | Qué prueba | Qué se mockea |
 |---|---|---|
-| `RecetaRepositoryTest` | 200/201/204, errores 400/404/500 y sin conexión | `RecetaApiService` (Retrofit) con MockK |
+| `RecetaRepositoryTest` | 200/201/204, cabecera `X-Usuario-Id` en crear/editar/eliminar, errores 400/403/404/500 y sin conexión | `RecetaApiService` (Retrofit) con MockK |
 | `UsuarioYPostresRepositoryTest` | Login 401 (y con `rol`), registro 409, listar usuarios y cambio de rol 200/403 con la cabecera `X-Usuario-Id`, recuperar clave 202 y restablecer 200/400, `meals: null` de TheMealDB | `UsuarioApiService`, `PostresApiService` |
-| `RecetasRemotasViewModelTest` | Cargar, filtrar, validar, POST vs PUT, eliminar, errores | `RecetaRepository` |
+| `RecetasRemotasViewModelTest` | Cargar, filtrar, validar, POST vs PUT, eliminar, permisos por rol y autor (sin llamar al servidor si no corresponde), 403 como mensaje | `RecetaRepository` |
 | `AuthYPostresViewModelTest` | Login, registro, PUT/DELETE de cuenta, búsqueda de postres | `UsuarioRepository`, `PostresRepository` |
 | `AdministracionViewModelTest` | Panel de roles: listar, cambio de rol con éxito y con 403, sin conexión, no llama al servidor si no es admin | `UsuarioRepository` |
 | `RolTest` | Permisos de los 4 roles, eliminar receta propia/ajena/oficial, conversión del texto del servidor | — |

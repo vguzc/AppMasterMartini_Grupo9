@@ -14,7 +14,13 @@ import retrofit2.Response
 
 object TestData {
 
-    fun receta(id: Long = 1, titulo: String = "Bombones Ariba", categoria: String = "Chocolatería") = RecetaDto(
+    fun receta(
+        id: Long = 1,
+        titulo: String = "Bombones Ariba",
+        categoria: String = "Chocolatería",
+        autorId: Long? = null,
+        oficial: Boolean = false
+    ) = RecetaDto(
         id = id,
         titulo = titulo,
         descripcion = "Bombones con cobertura Ariba",
@@ -25,7 +31,9 @@ object TestData {
         ingredientes = "500 g Ariba 72%\n200 ml Decor Up",
         pasos = "Temperar\nModelar",
         productoMartini = "Ariba",
-        autorNombre = "Chef Demo"
+        autorNombre = "Chef Demo",
+        autorId = autorId,
+        oficial = oficial
     )
 
     fun usuario(id: Long = 7, rol: String? = "CLIENTE") = UsuarioDto(
