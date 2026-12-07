@@ -303,6 +303,21 @@ El curso queda `terminada: true` (con `fechaTermino`) cuando están **todas las 
 
 El código (`MM-XXXX-XXXX`, sin 0/O ni 1/I/L para que no se confundan) es público: `GET /api/certificados/{codigo}` lo verifica sin iniciar sesión (acepta minúsculas). `GET /api/certificados?usuarioId=` emite en ese momento los certificados que falten de cursos terminados antes de M14, para que ningún curso terminado quede sin el suyo.
 
+### Fotos y videos (ms-recetas y ms-cursos, M20)
+
+Los dos servicios tienen el mismo par de endpoints; cada uno guarda sus archivos en su propia carpeta.
+
+| Método | Ruta                                              | Respuestas                |
+|--------|---------------------------------------------------|---------------------------|
+| POST   | `/api/media` (multipart, campo `archivo`) + cabecera `X-Usuario-Id` | 201, 400, 401, 413, 415 |
+| GET    | `/media/{archivo}` (acepta cabecera `Range`)      | 200, 206, 400, 404        |
+
+- Tipos aceptados: `image/jpeg`, `image/png`, `image/webp` (hasta **10 MB**) y `video/mp4` (hasta **100 MB**). El tipo sale del `Content-Type` de la parte `archivo`. Otro tipo → **415**; más grande → **413**; sin archivo o vacío → **400**; sin la cabecera → **401** (no se consulta ms-usuarios).
+- Respuesta 201: `{"url":"/media/0f8c…e1.mp4","tipo":"VIDEO"}` (`tipo` es `IMAGEN` o `VIDEO`). El archivo se guarda con un nombre UUID, nunca con el original.
+- La `url` es un camino relativo: es lo que se guarda en la base (receta o curso) y la app le antepone el host del servicio (`http://10.0.2.2:8082` en el emulador).
+- `GET /media/{archivo}` entrega el archivo con su `Content-Type` y, si la petición trae `Range: bytes=…`, responde **206** con solo ese trozo (así avanza ExoPlayer en el video). Archivo inexistente → **404**; un nombre con `..`, `/` o `\` → **400** o **404**.
+- Carpeta: `app.media.dir` (variable de entorno `MEDIA_DIR`, por defecto `./uploads` dentro de la carpeta del servicio). `uploads/` está en el `.gitignore`.
+
 ### Formato de error (los tres servicios)
 
 ```json
@@ -354,6 +369,12 @@ curl -X DELETE http://localhost:8082/api/recetas/1                          # 40
 curl -X DELETE http://localhost:8082/api/recetas/1 -H "X-Usuario-Id: 3"     # 403: demo no es autor de la receta 1
 curl -X DELETE http://localhost:8082/api/recetas/6 -H "X-Usuario-Id: 4"     # 204: el admin borra cualquiera
 
+# Fotos y videos (igual en ms-cursos, puerto 8083). Devuelve {"url":"/media/<uuid>.mp4","tipo":"VIDEO"}
+curl -F archivo=@video.mp4 -H "X-Usuario-Id: 3" http://localhost:8082/api/media
+curl -F "archivo=@foto.jpg;type=image/jpeg" -H "X-Usuario-Id: 3" http://localhost:8082/api/media
+# abrir la url devuelta en el navegador, o pedir un trozo (206):
+curl -H "Range: bytes=0-99" -o /dev/null -D - http://localhost:8082/media/<uuid>.mp4
+
 # Cursos
 curl http://localhost:8083/api/cursos
 curl http://localhost:8083/api/cursos/4
@@ -375,4 +396,4 @@ curl http://localhost:8083/api/certificados/MM-NMK8-V3AY
 
 ## Postman
 
-Importa `MasterMartini.postman_collection.json`. Trae todos los endpoints de los tres servicios, incluidos los casos de error (400, 401, 403, 404 y 409). Las URLs base están en las variables `baseUsuarios`, `baseRecetas` y `baseCursos`. Para las peticiones de cambio de rol, ejecutar primero **Login admin** y **Login chef**: guardan su id en las variables `adminId` y `chefId`. Las escrituras de ms-recetas usan además `clienteId` (lo guarda **Login demo**) y `recetaId` (lo guarda **Crear receta como cliente**); ejecutarlas en orden, con ms-usuarios encendido. Las escrituras de ms-cursos usan `chefId`, `clienteId` y `adminId`, y `cursoId` (lo guarda **Crear curso como chef**). Para **Restablecer clave**, ejecutar antes **Recuperar clave**, copiar el código de la consola de ms-usuarios en la variable `codigoRecuperacion` y luego enviar la petición.
+Importa `MasterMartini.postman_collection.json`. Trae todos los endpoints de los tres servicios, incluidos los casos de error (400, 401, 403, 404, 409 y 415). Las URLs base están en las variables `baseUsuarios`, `baseRecetas` y `baseCursos`. Para las peticiones de cambio de rol, ejecutar primero **Login admin** y **Login chef**: guardan su id en las variables `adminId` y `chefId`. Las escrituras de ms-recetas usan además `clienteId` (lo guarda **Login demo**) y `recetaId` (lo guarda **Crear receta como cliente**); ejecutarlas en orden, con ms-usuarios encendido. Las escrituras de ms-cursos usan `chefId`, `clienteId` y `adminId`, y `cursoId` (lo guarda **Crear curso como chef**). Para **Subir foto o video**, elegir un archivo en la pestaña *Body → form-data* (campo `archivo`); la respuesta guarda su camino en `mediaRecetas` o `mediaCursos`, que usan las descargas siguientes. Para **Restablecer clave**, ejecutar antes **Recuperar clave**, copiar el código de la consola de ms-usuarios en la variable `codigoRecuperacion` y luego enviar la petición.

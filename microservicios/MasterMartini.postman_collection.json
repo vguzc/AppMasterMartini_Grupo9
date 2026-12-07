@@ -44,6 +44,14 @@
         {
             "key": "cursoId",
             "value": ""
+        },
+        {
+            "key": "mediaRecetas",
+            "value": ""
+        },
+        {
+            "key": "mediaCursos",
+            "value": ""
         }
     ],
     "item": [
@@ -1273,6 +1281,170 @@
                             ]
                         }
                     }
+                },
+                {
+                    "name": "Subir foto o video (201, guarda mediaRecetas; elegir el archivo en Body)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{clienteId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseRecetas}}/api/media",
+                            "host": [
+                                "{{baseRecetas}}"
+                            ],
+                            "path": [
+                                "api",
+                                "media"
+                            ]
+                        },
+                        "body": {
+                            "mode": "formdata",
+                            "formdata": [
+                                {
+                                    "key": "archivo",
+                                    "type": "file",
+                                    "src": []
+                                }
+                            ]
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "if (pm.response.code === 201) {",
+                                    "    pm.collectionVariables.set('mediaRecetas', pm.response.json().url);",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Subir archivo sin cabecera X-Usuario-Id (401)",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseRecetas}}/api/media",
+                            "host": [
+                                "{{baseRecetas}}"
+                            ],
+                            "path": [
+                                "api",
+                                "media"
+                            ]
+                        },
+                        "body": {
+                            "mode": "formdata",
+                            "formdata": [
+                                {
+                                    "key": "archivo",
+                                    "type": "file",
+                                    "src": []
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Subir archivo de otro tipo, por ejemplo un .txt (415)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{clienteId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseRecetas}}/api/media",
+                            "host": [
+                                "{{baseRecetas}}"
+                            ],
+                            "path": [
+                                "api",
+                                "media"
+                            ]
+                        },
+                        "body": {
+                            "mode": "formdata",
+                            "formdata": [
+                                {
+                                    "key": "archivo",
+                                    "type": "file",
+                                    "src": [],
+                                    "contentType": "text/plain"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Descargar archivo subido (200)",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseRecetas}}{{mediaRecetas}}"
+                        }
+                    }
+                },
+                {
+                    "name": "Descargar archivo con Range (206)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Range",
+                                "value": "bytes=0-99"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseRecetas}}{{mediaRecetas}}"
+                        }
+                    }
+                },
+                {
+                    "name": "Descargar archivo inexistente (404)",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseRecetas}}/media/00000000-0000-0000-0000-000000000000.mp4",
+                            "host": [
+                                "{{baseRecetas}}"
+                            ],
+                            "path": [
+                                "media",
+                                "00000000-0000-0000-0000-000000000000.mp4"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Descargar con nombre inválido (400)",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseRecetas}}/media/..secreto.mp4",
+                            "host": [
+                                "{{baseRecetas}}"
+                            ],
+                            "path": [
+                                "media",
+                                "..secreto.mp4"
+                            ]
+                        }
+                    }
                 }
             ]
         },
@@ -2165,6 +2337,170 @@
                                 "api",
                                 "cursos",
                                 "4"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Subir foto o video (201, guarda mediaCursos; elegir el archivo en Body)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{chefId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseCursos}}/api/media",
+                            "host": [
+                                "{{baseCursos}}"
+                            ],
+                            "path": [
+                                "api",
+                                "media"
+                            ]
+                        },
+                        "body": {
+                            "mode": "formdata",
+                            "formdata": [
+                                {
+                                    "key": "archivo",
+                                    "type": "file",
+                                    "src": []
+                                }
+                            ]
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "if (pm.response.code === 201) {",
+                                    "    pm.collectionVariables.set('mediaCursos', pm.response.json().url);",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Subir archivo sin cabecera X-Usuario-Id (401)",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseCursos}}/api/media",
+                            "host": [
+                                "{{baseCursos}}"
+                            ],
+                            "path": [
+                                "api",
+                                "media"
+                            ]
+                        },
+                        "body": {
+                            "mode": "formdata",
+                            "formdata": [
+                                {
+                                    "key": "archivo",
+                                    "type": "file",
+                                    "src": []
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Subir archivo de otro tipo, por ejemplo un .txt (415)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{chefId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseCursos}}/api/media",
+                            "host": [
+                                "{{baseCursos}}"
+                            ],
+                            "path": [
+                                "api",
+                                "media"
+                            ]
+                        },
+                        "body": {
+                            "mode": "formdata",
+                            "formdata": [
+                                {
+                                    "key": "archivo",
+                                    "type": "file",
+                                    "src": [],
+                                    "contentType": "text/plain"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Descargar archivo subido (200)",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseCursos}}{{mediaCursos}}"
+                        }
+                    }
+                },
+                {
+                    "name": "Descargar archivo con Range (206)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Range",
+                                "value": "bytes=0-99"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseCursos}}{{mediaCursos}}"
+                        }
+                    }
+                },
+                {
+                    "name": "Descargar archivo inexistente (404)",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseCursos}}/media/00000000-0000-0000-0000-000000000000.mp4",
+                            "host": [
+                                "{{baseCursos}}"
+                            ],
+                            "path": [
+                                "media",
+                                "00000000-0000-0000-0000-000000000000.mp4"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Descargar con nombre inválido (400)",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseCursos}}/media/..secreto.mp4",
+                            "host": [
+                                "{{baseCursos}}"
+                            ],
+                            "path": [
+                                "media",
+                                "..secreto.mp4"
                             ]
                         }
                     }
