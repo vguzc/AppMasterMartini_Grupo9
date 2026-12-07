@@ -42,7 +42,10 @@ class AuthViewModel(
         clave: String,
         telefono: String,
         rut: String,
-        tipoNegocio: String?
+        tipoNegocio: String?,
+        region: String,
+        comuna: String,
+        direccion: String
     ) {
         val request = UsuarioRequest(
             nombre = nombre.trim(),
@@ -53,7 +56,10 @@ class AuthViewModel(
             rut = rut,
             tipoNegocio = tipoNegocio,
             tamanoNegocio = tipoNegocio?.let { "Micro" },
-            intereses = tipoNegocio
+            intereses = tipoNegocio,
+            region = region,
+            comuna = comuna,
+            direccion = direccion.trim()
         )
         viewModelScope.launch {
             _uiState.update { it.copy(cargando = true, error = null) }
@@ -63,12 +69,25 @@ class AuthViewModel(
         }
     }
 
-    fun actualizarCuenta(id: Long, nombre: String, correo: String, telefono: String, tipoNegocio: String) {
+    /** Sin región, comuna o dirección (en blanco) el servidor conserva las que tenía. */
+    fun actualizarCuenta(
+        id: Long,
+        nombre: String,
+        correo: String,
+        telefono: String,
+        tipoNegocio: String,
+        region: String = "",
+        comuna: String = "",
+        direccion: String = ""
+    ) {
         val request = UsuarioRequest(
             nombre = nombre.trim(),
             correo = correo.trim(),
             telefono = telefono.trim().ifBlank { null },
-            tipoNegocio = tipoNegocio.trim().ifBlank { null }
+            tipoNegocio = tipoNegocio.trim().ifBlank { null },
+            region = region.ifBlank { null },
+            comuna = comuna.ifBlank { null },
+            direccion = direccion.trim().ifBlank { null }
         )
         viewModelScope.launch {
             repository.actualizar(id, request)

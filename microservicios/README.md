@@ -149,7 +149,8 @@ Request (`POST`/`PUT`):
 ```json
 {"nombre":"Sofía Muñoz","handle":"","correo":"sofia@correo.cl","clave":"Helado2026",
  "telefono":"+56977778888","rut":"18.765.432-1","tipoNegocio":"Heladería",
- "tamanoNegocio":"Micro","intereses":"Gelato,Decoración"}
+ "tamanoNegocio":"Micro","intereses":"Gelato,Decoración",
+ "region":"Región de Valparaíso","comuna":"Viña del Mar","direccion":"Av. Libertad 123"}
 ```
 
 - `nombre` y `correo` son obligatorios, y el correo debe tener formato válido.
@@ -157,6 +158,7 @@ Request (`POST`/`PUT`):
 - `handle`: es opcional. Si viene vacío se genera desde el nombre (`"Sofía Muñoz"` → `@sofiamunoz`, y `@sofiamunoz2` si ya existe). Si no empieza con `@`, se le agrega. Al editar, si viene vacío se mantiene el actual.
 - Correo o handle ya usados por otro usuario → **409**.
 - En PUT, los campos opcionales que vengan `null` (o no se envíen) **mantienen su valor actual**; así la app puede mandar solo lo que se editó. Para borrar un dato, enviar `""`.
+- `region` y `comuna` (hasta 60 caracteres) y `direccion` (calle y número, hasta 150) son opcionales en el servidor (migración `V5__direccion.sql`; los usuarios anteriores quedan en `null`). La app las exige al registrarse y elige región y comuna de una lista; el servidor no revisa que la comuna sea de la región.
 - El registro (`POST /api/usuarios`) **siempre crea `CLIENTE`**: si el JSON trae `"rol"`, se ignora. `PUT /api/usuarios/{id}` tampoco cambia el rol.
 
 Cambio de rol (`PUT /api/usuarios/{id}/rol`, cuerpo `{"rol":"CHEF"}`): quien lo pide manda **su propio id en la cabecera `X-Usuario-Id`** (el `id` que devolvió su login) y debe ser `ADMIN`.
@@ -185,7 +187,8 @@ Respuesta (`UsuarioResponse`, nunca incluye la clave):
 {"id":3,"nombre":"Demo Martini","handle":"@demomartini","correo":"demo@mastermartini.cl",
  "telefono":"+56955556666","rut":"11.111.111-1","tipoNegocio":"Emprendedor",
  "tamanoNegocio":"Micro","intereses":"Gelato,Chocolatería,Pastelería",
- "fechaRegistro":"2026-11-01T10:00:00","rol":"CLIENTE"}
+ "fechaRegistro":"2026-11-01T10:00:00","rol":"CLIENTE",
+ "region":null,"comuna":null,"direccion":null}
 ```
 
 ### ms-recetas (http://localhost:8082)

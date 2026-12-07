@@ -49,11 +49,18 @@ class AuthViewModelTest {
     fun `registrar arma el request con tipo de negocio y deja el handle al servidor`() = runTest {
         coEvery { repository.registrar(any()) } returns Result.success(TestData.usuario())
 
-        viewModel.registrar("Ana", "ana@pasteleria.cl", "secreta1", "+56912345678", "12345678-5", "Heladería")
+        viewModel.registrar(
+            "Ana", "ana@pasteleria.cl", "secreta1", "+56912345678", "12345678-5", "Heladería",
+            region = "Región de Valparaíso", comuna = "Viña del Mar", direccion = "  Av. Libertad 123 "
+        )
 
         assertTrue(viewModel.uiState.value.usuarioAutenticado != null)
         coVerify {
-            repository.registrar(match { it.handle == null && it.tipoNegocio == "Heladería" && it.clave == "secreta1" })
+            repository.registrar(match {
+                it.handle == null && it.tipoNegocio == "Heladería" && it.clave == "secreta1" &&
+                    it.region == "Región de Valparaíso" && it.comuna == "Viña del Mar" &&
+                    it.direccion == "Av. Libertad 123"
+            })
         }
         viewModel.autenticacionProcesada()
         assertNull(viewModel.uiState.value.usuarioAutenticado)
@@ -63,7 +70,7 @@ class AuthViewModelTest {
     fun `registrar con correo repetido muestra error`() = runTest {
         coEvery { repository.registrar(any()) } returns Result.failure(Exception("El correo ya está registrado"))
 
-        viewModel.registrar("Ana", "ana@pasteleria.cl", "secreta1", "", "", "Pastelería")
+        viewModel.registrar("Ana", "ana@pasteleria.cl", "secreta1", "", "", "Pastelería", "Región de Tarapacá", "Iquique", "Calle 1")
 
         assertEquals("El correo ya está registrado", viewModel.uiState.value.error)
     }
@@ -75,7 +82,28 @@ class AuthViewModelTest {
         viewModel.actualizarCuenta(7, "Ana", "ana@pasteleria.cl", "", "Panadería")
 
         assertEquals("Datos guardados en el servidor", viewModel.uiState.value.mensaje)
-        coVerify { repository.actualizar(7, match { it.clave == null && it.telefono == null && it.tipoNegocio == "Panadería" }) }
+        coVerify {
+            repository.actualizar(7, match {
+                it.clave == null && it.telefono == null && it.tipoNegocio == "Panadería" &&
+                    it.region == null && it.comuna == null && it.direccion == null
+            })
+        }
+    }
+
+    @Test
+    fun `actualizarCuenta envia region comuna y direccion`() = runTest {
+        coEvery { repository.actualizar(7, any()) } returns Result.success(TestData.usuario())
+
+        viewModel.actualizarCuenta(
+            7, "Ana", "ana@pasteleria.cl", "", "",
+            region = "Región del Biobío", comuna = "Concepción", direccion = "Barros Arana 456"
+        )
+
+        coVerify {
+            repository.actualizar(7, match {
+                it.region == "Región del Biobío" && it.comuna == "Concepción" && it.direccion == "Barros Arana 456"
+            })
+        }
     }
 
     @Test

@@ -78,6 +78,7 @@ El flujo de trabajo, las historias de usuario y la distribución de tareas se ge
   * Correo electrónico con validación de sintaxis estándar (`Patterns.EMAIL_ADDRESS`).
   * Contraseñas con longitud mínima de seguridad y comprobación estricta de coincidencia.
   * Teléfono con filtro numérico.
+  * Región y comuna elegidas de listas (`ExposedDropdownMenuBox`; la comuna se filtra por la región y se busca al escribir) y calle con número aparte. Se guardan en `ms-usuarios` y se editan en "Gestión de la cuenta" del perfil. Las 16 regiones y 346 comunas están en `app/src/main/assets/regiones_comunas.json`. **Fuente:** división político-administrativa de Chile vigente (SUBDERE) y Códigos Únicos Territoriales del INE, con la Región de Ñuble (Ley 21.033, 2018).
 * **Retroalimentación visual accesible:** Campos con iluminación en tono de alerta suave (`#FFF6F6`), bordes en color de error del sistema y mensajes descriptivos bajo el campo afectado.
 * Opciones de recuperación de contraseña simulada y acceso rápido con perfiles sociales.
 
@@ -241,7 +242,7 @@ Guarda el catálogo de cursos (7 cursos en 2–3 módulos cada uno, 38 lecciones
 | `RecetaRepositoryTest` | 200/201/204, cabecera `X-Usuario-Id` en crear/editar/eliminar, errores 400/403/404/500 y sin conexión | `RecetaApiService` (Retrofit) con MockK |
 | `UsuarioYPostresRepositoryTest` | Login 401 (y con `rol`), registro 409, listar usuarios y cambio de rol 200/403 con la cabecera `X-Usuario-Id`, recuperar clave 202 y restablecer 200/400, `meals: null` de TheMealDB | `UsuarioApiService`, `PostresApiService` |
 | `RecetasRemotasViewModelTest` | Cargar, filtrar, validar, POST vs PUT, eliminar, permisos por rol y autor (sin llamar al servidor si no corresponde), 403 como mensaje | `RecetaRepository` |
-| `AuthYPostresViewModelTest` | Login, registro, PUT/DELETE de cuenta, búsqueda de postres | `UsuarioRepository`, `PostresRepository` |
+| `AuthYPostresViewModelTest` | Login, registro (con región, comuna y dirección), PUT/DELETE de cuenta, búsqueda de postres | `UsuarioRepository`, `PostresRepository` |
 | `AdministracionViewModelTest` | Panel de roles: listar, cambio de rol con éxito y con 403, sin conexión, no llama al servidor si no es admin | `UsuarioRepository` |
 | `RolTest` | Permisos de los 4 roles, eliminar receta propia/ajena/oficial, conversión del texto del servidor | — |
 | `CursoRepositoryRemotoTest` | 200 (conversión DTO → modelo: precio, colores, imagen, módulos, video, preguntas), quiz 200/409 (con y sin certificado), certificados 200/500/sin conexión, 404, 409 y sin conexión | `CursoApiService` |
@@ -254,7 +255,10 @@ Guarda el catálogo de cursos (7 cursos en 2–3 módulos cada uno, 38 lecciones
 | `RecetasDescubreViewModelTest`, `ColeccionesViewModelTest`, `ComunidadViewModelTest`, `ConfiguracionViewModelTest` | Publicar receta desde el borrador, recetas propias; guardadas y carpetas; likes, comentarios, hilos de recetas y publicar en el foro; preferencias | `RecetasDescubreRepository`, `ColeccionesRepository`, `ComunidadRepository` |
 | `UsuarioYPerfilViewModelTest` | Formulario de registro local y foto de perfil | — |
 | `RecuperarClaveViewModelTest` | Recuperar contraseña: pedir código (éxito, correo inválido, sin conexión), restablecer (éxito, código inválido, datos inválidos), reenviar y cambiar correo | `UsuarioRepository` |
-| `ValidadorAuthTest` | Validaciones de login, registro y recuperación de contraseña | — |
+| `ValidadorAuthTest` | Validaciones de login, registro (falta región, falta comuna, comuna de otra región) y recuperación de contraseña | — |
+| `DireccionViewModelTest` | Región filtra comunas y cambiarla vacía la comuna, validación en registro y perfil, cargar la dirección guardada | `RegionesRepository`, `UsuarioRepository` |
+| `RegionesRepositoryLocalTest` | Lee `regiones_comunas.json`: 16 regiones, 346 comunas, comuna de ejemplo en su región | archivo real de `assets/` |
+| `BuscadorOpcionesTest` | Búsqueda de comunas sin mayúsculas ni tildes | — |
 | `ValidacionesTest` | Validador de recetas, RUT módulo 11, teléfono y correo | — |
 | `EstadoDataStoreTest` | DataStore real en un archivo temporal: valores por defecto, guardar/cerrar sesión, modo, tamaño de letra, onboarding, datos y rol que sobreviven a reabrir la app y nombres de clave sin cambios | — (archivo temporal con `TemporaryFolder`) |
 | `EstadoViewModelTest` | Carga inicial, seguir cambios del DataStore, `guardarSesion`, `alternarEstado` (mensaje de 2 s), escala de fuente y onboarding | `EstadoDataStore` |

@@ -143,6 +143,8 @@ import com.example.appmastermartini_grupo9.ui.theme.MartiniGreenContainer
 import com.example.appmastermartini_grupo9.ui.theme.MartiniGreenDark
 import com.example.appmastermartini_grupo9.ui.theme.MartiniKhaki
 import com.example.appmastermartini_grupo9.viewmodel.AuthViewModel
+import com.example.appmastermartini_grupo9.viewmodel.DireccionViewModel
+import com.example.appmastermartini_grupo9.ui.components.SelectorDireccion
 import com.example.appmastermartini_grupo9.viewmodel.CursosViewModel
 import com.example.appmastermartini_grupo9.viewmodel.EstadoViewModel
 import com.example.appmastermartini_grupo9.viewmodel.ColeccionesViewModel
@@ -1528,6 +1530,8 @@ private fun ConfiguracionUsuarioScreen(
     val cursosViewModel: CursosViewModel = viewModel(viewModelStoreOwner = LocalActivity.current as ComponentActivity)
     val authState by authViewModel.uiState.collectAsState()
     val usuarioIdRemoto by mainViewModel.usuarioIdRemoto.collectAsState()
+    val direccionViewModel: DireccionViewModel = viewModel(factory = DireccionViewModel.Factory)
+    val direccionState by direccionViewModel.uiState.collectAsState()
     LaunchedEffect(authState.mensaje) {
         authState.mensaje?.let {
             Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
@@ -1568,6 +1572,11 @@ private fun ConfiguracionUsuarioScreen(
     var mostrarDialogoEliminarCuenta by remember { mutableStateOf(false) }
     var mostrarDialogoPassword by remember { mutableStateOf(false) }
     var mostrarPanelRoles by remember { mutableStateOf(false) }
+
+    LaunchedEffect(mostrarDialogoGestionCuenta, usuarioIdRemoto) {
+        val id = usuarioIdRemoto
+        if (mostrarDialogoGestionCuenta && id != null) direccionViewModel.cargarDeUsuario(id)
+    }
 
     if (mostrarDialogoGestionCuenta) {
         AlertDialog(
@@ -1619,11 +1628,26 @@ private fun ConfiguracionUsuarioScreen(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (usuarioIdRemoto != null) {
+                        Text(
+                            text = "Dirección",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                        )
+                        SelectorDireccion(
+                            estado = direccionState,
+                            onRegionChange = direccionViewModel::onRegionChange,
+                            onComunaChange = direccionViewModel::onComunaChange,
+                            onDireccionChange = direccionViewModel::onDireccionChange
+                        )
+                    }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
+                        if (usuarioIdRemoto != null && !direccionViewModel.validar(obligatoria = false)) {
+                            return@Button
+                        }
                         mainViewModel.actualizarDatosCuenta(
                             nombre = editNombre,
                             correo = editCorreo,
@@ -1631,7 +1655,12 @@ private fun ConfiguracionUsuarioScreen(
                             especialidad = editEspecialidad
                         )
                         usuarioIdRemoto?.let { id ->
-                            authViewModel.actualizarCuenta(id, editNombre, editCorreo, editTelefono, editEspecialidad)
+                            authViewModel.actualizarCuenta(
+                                id, editNombre, editCorreo, editTelefono, editEspecialidad,
+                                region = direccionState.region,
+                                comuna = direccionState.comuna,
+                                direccion = direccionState.direccion
+                            )
                         } ?: Toast.makeText(context, "Datos de cuenta actualizados", Toast.LENGTH_SHORT).show()
                         mostrarDialogoGestionCuenta = false
                     },
@@ -2308,7 +2337,7 @@ private fun ConfiguracionUsuarioScreen(
 
             PinterestSettingsItem(
                 titulo = "Gestión de la cuenta",
-                subtitulo = "Nombre, correo, teléfono y suscripción",
+                subtitulo = "Nombre, correo, teléfono y dirección",
                 onClick = { mostrarDialogoGestionCuenta = true }
             )
 

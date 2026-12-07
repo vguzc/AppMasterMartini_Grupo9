@@ -86,6 +86,9 @@ import com.example.appmastermartini_grupo9.ui.theme.MartiniGreen
 import com.example.appmastermartini_grupo9.ui.theme.MartiniGreenDark
 import com.example.appmastermartini_grupo9.ui.utils.ValidacionesChile
 import com.example.appmastermartini_grupo9.viewmodel.AuthViewModel
+import com.example.appmastermartini_grupo9.viewmodel.DireccionUiState
+import com.example.appmastermartini_grupo9.viewmodel.DireccionViewModel
+import com.example.appmastermartini_grupo9.ui.components.SelectorDireccion
 import com.example.appmastermartini_grupo9.viewmodel.RecuperarClaveViewModel
 import com.example.appmastermartini_grupo9.viewmodel.EstadoViewModel
 import com.example.appmastermartini_grupo9.viewmodel.MainViewModel
@@ -106,12 +109,14 @@ fun LoginRegistroScreen(
     estadoViewModel: EstadoViewModel? = null,
     authViewModel: AuthViewModel = viewModel(),
     recuperarClaveViewModel: RecuperarClaveViewModel = viewModel(),
+    direccionViewModel: DireccionViewModel = viewModel(factory = DireccionViewModel.Factory),
     modoInicial: ModoAuth = ModoAuth.LOGIN
 ) {
     val context = LocalContext.current
     var modoActual by rememberSaveable { mutableStateOf(modoInicial) }
 
     val authState by authViewModel.uiState.collectAsState()
+    val direccionState by direccionViewModel.uiState.collectAsState()
 
     LaunchedEffect(authState.usuarioAutenticado) {
         val usuario = authState.usuarioAutenticado ?: return@LaunchedEffect
@@ -266,7 +271,13 @@ fun LoginRegistroScreen(
                 } else {
                     FormularioRegistro(
                         procesando = authState.cargando,
-                        onSignUpSubmit = { nombre, email, password, phone, direccion, rut, tipoNegocio ->
+                        direccion = direccionState,
+                        onRegionChange = direccionViewModel::onRegionChange,
+                        onComunaChange = direccionViewModel::onComunaChange,
+                        onDireccionChange = direccionViewModel::onDireccionChange,
+                        onErroresDireccion = direccionViewModel::mostrarErrores,
+                        onSignUpSubmit = { nombre, email, password, phone, rut, tipoNegocio ->
+                            val direccion = direccionState.direccion.trim()
                             usuarioViewModel.onNombreChange(nombre)
                             usuarioViewModel.onHandleChange(email.substringBefore("@"))
                             usuarioViewModel.onCorreoChange(email)
@@ -279,7 +290,10 @@ fun LoginRegistroScreen(
                                 clave = password,
                                 telefono = phone,
                                 rut = rut,
-                                tipoNegocio = tipoNegocio
+                                tipoNegocio = tipoNegocio,
+                                region = direccionState.region,
+                                comuna = direccionState.comuna,
+                                direccion = direccion
                             )
                         },
                         onBackToLogin = { modoActual = ModoAuth.LOGIN }
@@ -496,9 +510,14 @@ private val TIPOS_NEGOCIO = listOf("Pastelería", "Panadería", "Chocolatería",
 @Composable
 private fun FormularioRegistro(
     procesando: Boolean,
+    direccion: DireccionUiState,
+    onRegionChange: (String) -> Unit,
+    onComunaChange: (String) -> Unit,
+    onDireccionChange: (String) -> Unit,
+    onErroresDireccion: (Map<String, String>) -> Unit,
     onSignUpSubmit: (
         nombre: String, email: String, pass: String, phone: String,
-        direccion: String, rut: String, tipoNegocio: String?
+        rut: String, tipoNegocio: String?
     ) -> Unit,
     onBackToLogin: () -> Unit
 ) {
@@ -511,7 +530,6 @@ private fun FormularioRegistro(
     var confirmPassword by rememberSaveable { mutableStateOf("") }
     var confirmPasswordVisible by rememberSaveable { mutableStateOf(false) }
     var phone by rememberSaveable { mutableStateOf("") }
-    var direccion by remember { mutableStateOf("") }
     var rut by remember { mutableStateOf("") }
 
     var nombreError by rememberSaveable { mutableStateOf<String?>(null) }
@@ -523,20 +541,20 @@ private fun FormularioRegistro(
     var mostrarErrorRubro by rememberSaveable { mutableStateOf(false) }
     var confirmPasswordError by rememberSaveable { mutableStateOf<String?>(null) }
     var phoneError by rememberSaveable { mutableStateOf<String?>(null) }
-    var direccionError by remember { mutableStateOf<String?>(null) }
     var rutError by remember { mutableStateOf<String?>(null) }
 
     fun validar(): Boolean {
         val errores = ValidadorAuth.validarRegistro(
             nombre = nombre, correo = email, clave = password, confirmacion = confirmPassword,
-            telefono = phone, direccion = direccion, rut = rut
+            telefono = phone, direccion = direccion.direccion, rut = rut,
+            region = direccion.region, comuna = direccion.comuna, comunasDeRegion = direccion.comunasDisponibles
         )
         nombreError = errores[ValidadorAuth.NOMBRE]
         emailError = errores[ValidadorAuth.CORREO]
         passwordError = errores[ValidadorAuth.CLAVE]
         confirmPasswordError = errores[ValidadorAuth.CONFIRMACION]
         phoneError = errores[ValidadorAuth.TELEFONO]
-        direccionError = errores[ValidadorAuth.DIRECCION]
+        onErroresDireccion(errores)
         rutError = errores[ValidadorAuth.RUT]
         mostrarErrorRubro = esNegocio && tipoNegocio == null
         return errores.isEmpty() && !mostrarErrorRubro
@@ -615,16 +633,11 @@ private fun FormularioRegistro(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        AuthTextField(
-            label = "Dirección",
-            value = direccion,
-            onValueChange = {
-                direccion = it
-                direccionError = null
-            },
-            placeholder = "Calle, número y comuna",
-            isError = direccionError != null,
-            errorMessage = direccionError
+        SelectorDireccion(
+            estado = direccion,
+            onRegionChange = onRegionChange,
+            onComunaChange = onComunaChange,
+            onDireccionChange = onDireccionChange
         )
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -774,7 +787,7 @@ private fun FormularioRegistro(
                 if (validar() && !procesandoRegistro) {
                     onSignUpSubmit(
                         nombre.trim(), email.trim(), password, ValidacionesChile.normalizarTelefono(phone).orEmpty(),
-                        direccion.trim(), ValidacionesChile.normalizarRut(rut).orEmpty(),
+                        ValidacionesChile.normalizarRut(rut).orEmpty(),
                         tipoNegocio.takeIf { esNegocio }
                     )
                 }

@@ -10,6 +10,8 @@ object ValidadorAuth {
     const val CONFIRMACION = "confirmacion"
     const val TELEFONO = "telefono"
     const val DIRECCION = "direccion"
+    const val REGION = "region"
+    const val COMUNA = "comuna"
     const val RUT = "rut"
     const val CODIGO = "codigo"
 
@@ -29,7 +31,10 @@ object ValidadorAuth {
         confirmacion: String,
         telefono: String,
         direccion: String,
-        rut: String
+        rut: String,
+        region: String,
+        comuna: String,
+        comunasDeRegion: List<String>
     ): Map<String, String> {
         val errores = mutableMapOf<String, String>()
 
@@ -53,16 +58,37 @@ object ValidadorAuth {
                 errores[TELEFONO] = "Ingresa un teléfono chileno de 9 dígitos"
         }
 
-        when {
-            direccion.isBlank() -> errores[DIRECCION] = "Ingresa tu dirección"
-            direccion.none { it.isLetter() } -> errores[DIRECCION] = "Escribe el nombre de la calle o localidad"
-        }
+        errores += validarDireccion(region, comuna, direccion, comunasDeRegion)
 
         when {
             rut.isBlank() -> errores[RUT] = "Ingresa tu RUT"
             ValidacionesChile.normalizarRut(rut) == null -> errores[RUT] = "Revisa el RUT y su dígito verificador"
         }
 
+        return errores
+    }
+
+    /**
+     * Región y comuna obligatorias (la comuna debe ser de la región) y calle con número.
+     * [comunasDeRegion] son las comunas de la región elegida (vacía si la región no existe).
+     */
+    fun validarDireccion(
+        region: String,
+        comuna: String,
+        direccion: String,
+        comunasDeRegion: List<String>
+    ): Map<String, String> {
+        val errores = mutableMapOf<String, String>()
+        if (region.isBlank()) errores[REGION] = "Elige tu región"
+        when {
+            comuna.isBlank() -> errores[COMUNA] = "Elige tu comuna"
+            region.isNotBlank() && comuna !in comunasDeRegion ->
+                errores[COMUNA] = "La comuna no pertenece a la región elegida"
+        }
+        when {
+            direccion.isBlank() -> errores[DIRECCION] = "Ingresa calle y número"
+            direccion.none { it.isLetter() } -> errores[DIRECCION] = "Escribe el nombre de la calle"
+        }
         return errores
     }
 

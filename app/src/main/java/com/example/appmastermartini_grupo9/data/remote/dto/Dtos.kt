@@ -44,7 +44,10 @@ data class UsuarioDto(
     val tamanoNegocio: String? = null,
     val intereses: String? = null,
     val fechaRegistro: String? = null,
-    val rol: String? = null
+    val rol: String? = null,
+    val region: String? = null,
+    val comuna: String? = null,
+    val direccion: String? = null
 )
 
 data class UsuarioRequest(
@@ -56,7 +59,10 @@ data class UsuarioRequest(
     val rut: String? = null,
     val tipoNegocio: String? = null,
     val tamanoNegocio: String? = null,
-    val intereses: String? = null
+    val intereses: String? = null,
+    val region: String? = null,
+    val comuna: String? = null,
+    val direccion: String? = null
 )
 
 data class CambioRolRequest(

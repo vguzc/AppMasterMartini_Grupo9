@@ -7,6 +7,11 @@ import org.junit.Test
 
 class ValidadorAuthTest {
 
+    private companion object {
+        const val METROPOLITANA = "Región Metropolitana de Santiago"
+        val COMUNAS_METROPOLITANA = listOf("Las Condes", "Providencia", "Santiago")
+    }
+
 
     @Test
     fun `login valido no tiene errores`() {
@@ -64,8 +69,13 @@ class ValidadorAuthTest {
         confirmacion: String = "Martini123",
         telefono: String = "9 1234 5678",
         direccion: String = "Av. Providencia 123",
-        rut: String = "12.345.678-5"
-    ) = ValidadorAuth.validarRegistro(nombre, correo, clave, confirmacion, telefono, direccion, rut)
+        rut: String = "12.345.678-5",
+        region: String = METROPOLITANA,
+        comuna: String = "Providencia",
+        comunasDeRegion: List<String> = COMUNAS_METROPOLITANA
+    ) = ValidadorAuth.validarRegistro(
+        nombre, correo, clave, confirmacion, telefono, direccion, rut, region, comuna, comunasDeRegion
+    )
 
     @Test
     fun `registro valido no tiene errores`() {
@@ -116,8 +126,34 @@ class ValidadorAuthTest {
 
     @Test
     fun `registro direccion vacia o sin letras`() {
-        assertEquals("Ingresa tu dirección", registro(direccion = " ")[ValidadorAuth.DIRECCION])
-        assertEquals("Escribe el nombre de la calle o localidad", registro(direccion = "1234")[ValidadorAuth.DIRECCION])
+        assertEquals("Ingresa calle y número", registro(direccion = " ")[ValidadorAuth.DIRECCION])
+        assertEquals("Escribe el nombre de la calle", registro(direccion = "1234")[ValidadorAuth.DIRECCION])
+    }
+
+    @Test
+    fun `registro sin region`() {
+        val errores = registro(region = "", comunasDeRegion = emptyList())
+        assertEquals("Elige tu región", errores[ValidadorAuth.REGION])
+    }
+
+    @Test
+    fun `registro sin comuna`() {
+        assertEquals("Elige tu comuna", registro(comuna = " ")[ValidadorAuth.COMUNA])
+    }
+
+    @Test
+    fun `registro con comuna de otra region`() {
+        val errores = registro(comuna = "Viña del Mar")
+        assertEquals("La comuna no pertenece a la región elegida", errores[ValidadorAuth.COMUNA])
+        assertFalse(errores.containsKey(ValidadorAuth.REGION))
+    }
+
+    @Test
+    fun `direccion valida en el perfil no tiene errores`() {
+        assertTrue(
+            ValidadorAuth.validarDireccion(METROPOLITANA, "Providencia", "Av. Providencia 123", COMUNAS_METROPOLITANA)
+                .isEmpty()
+        )
     }
 
     @Test
@@ -129,11 +165,12 @@ class ValidadorAuthTest {
 
     @Test
     fun `registro vacio marca todos los campos`() {
-        val errores = registro("", "", "", "", "", "", "")
+        val errores = registro("", "", "", "", "", "", "", "", "", emptyList())
         assertEquals(
             setOf(
                 ValidadorAuth.NOMBRE, ValidadorAuth.CORREO, ValidadorAuth.CLAVE, ValidadorAuth.CONFIRMACION,
-                ValidadorAuth.TELEFONO, ValidadorAuth.DIRECCION, ValidadorAuth.RUT
+                ValidadorAuth.TELEFONO, ValidadorAuth.DIRECCION, ValidadorAuth.RUT,
+                ValidadorAuth.REGION, ValidadorAuth.COMUNA
             ),
             errores.keys
         )
