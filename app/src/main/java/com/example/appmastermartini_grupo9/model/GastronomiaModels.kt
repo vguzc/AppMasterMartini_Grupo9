@@ -71,7 +71,9 @@ data class LeccionCurso(
     val contenido: String = "",
     @param:androidx.annotation.RawRes val videoRes: Int = 0,
     val videoUri: Uri? = null,
-    val modulo: Int = 1
+    val modulo: Int = 1,
+    /** URL completa de un video subido a ms-cursos (`http://…/media/….mp4`); null si no hay. */
+    val videoUrl: String? = null
 )
 
 data class ModuloCurso(
@@ -121,7 +123,11 @@ data class CursoGastronomico(
     val descuentoBadge: String? = null,
     val lecciones: List<LeccionCurso> = emptyList(),
     val modulos: List<ModuloCurso> = emptyList(),
-    val preguntas: List<PreguntaQuiz> = emptyList()
+    val preguntas: List<PreguntaQuiz> = emptyList(),
+    /** URL completa de una portada subida a ms-cursos; si es null se usa [imagenRes]. */
+    val imagenUrl: String? = null,
+    /** Id en ms-usuarios de quien lo creó; null = curso de Master Martini. */
+    val autorId: Long? = null
 )
 
 data class InscripcionCurso(

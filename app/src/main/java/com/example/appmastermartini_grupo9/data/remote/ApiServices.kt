@@ -3,6 +3,7 @@ package com.example.appmastermartini_grupo9.data.remote
 import com.example.appmastermartini_grupo9.data.remote.dto.CambioRolRequest
 import com.example.appmastermartini_grupo9.data.remote.dto.CertificadoDto
 import com.example.appmastermartini_grupo9.data.remote.dto.CursoDto
+import com.example.appmastermartini_grupo9.data.remote.dto.CursoRequest
 import com.example.appmastermartini_grupo9.data.remote.dto.InscripcionDto
 import com.example.appmastermartini_grupo9.data.remote.dto.InscripcionRequest
 import com.example.appmastermartini_grupo9.data.remote.dto.LoginRequest
@@ -104,6 +105,39 @@ interface CursoApiService {
 
     @GET("api/cursos")
     suspend fun listar(): Response<List<CursoDto>>
+
+    @GET("api/cursos/{id}")
+    suspend fun obtener(@Path("id") id: Long): Response<CursoDto>
+
+    /** Solo CHEF o ADMIN (M17): 401 sin cabecera, 403 si el rol no alcanza. */
+    @POST("api/cursos")
+    suspend fun crear(
+        @Body request: CursoRequest,
+        @Header("X-Usuario-Id") usuarioId: Long
+    ): Response<CursoDto>
+
+    /** Autor o ADMIN; los cursos semilla (sin autor) solo ADMIN. */
+    @PUT("api/cursos/{id}")
+    suspend fun actualizar(
+        @Path("id") id: Long,
+        @Body request: CursoRequest,
+        @Header("X-Usuario-Id") usuarioId: Long
+    ): Response<CursoDto>
+
+    /** Autor o ADMIN; 409 si el curso tiene inscripciones. */
+    @DELETE("api/cursos/{id}")
+    suspend fun eliminar(
+        @Path("id") id: Long,
+        @Header("X-Usuario-Id") usuarioId: Long
+    ): Response<Unit>
+
+    /** Sube la portada o el video de una lección a ms-cursos (M20); responde el camino `/media/…`. */
+    @Multipart
+    @POST("api/media")
+    suspend fun subirMedia(
+        @Part archivo: MultipartBody.Part,
+        @Header("X-Usuario-Id") usuarioId: Long
+    ): Response<MediaDto>
 
     @POST("api/cursos/{id}/inscripciones")
     suspend fun inscribir(@Path("id") cursoId: Long, @Body request: InscripcionRequest): Response<InscripcionDto>

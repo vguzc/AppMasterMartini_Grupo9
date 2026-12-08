@@ -5,6 +5,7 @@ import com.example.appmastermartini_grupo9.model.CursoGastronomico
 import com.example.appmastermartini_grupo9.model.EspecialidadCurso
 import com.example.appmastermartini_grupo9.model.InscripcionCurso
 import com.example.appmastermartini_grupo9.model.LeccionCurso
+import com.example.appmastermartini_grupo9.model.Rol
 import com.example.appmastermartini_grupo9.repository.CursoRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -51,6 +52,33 @@ class CursosViewModelTest {
 
     private fun estado() = viewModel.uiState.value
 
+
+    @Test
+    fun `mis cursos - el chef ve los suyos, el admin todos y el cliente ninguno`() {
+        val delChef = cursoGratis.copy(id = 8, autorId = 3)
+        coEvery { repository.obtenerCursos() } returns Result.success(listOf(cursoGratis, delChef))
+        val vm = CursosViewModel(repository)
+
+        vm.establecerUsuario(3)
+        vm.establecerRol(Rol.CHEF)
+        assertTrue(vm.uiState.value.puedeCrearCursos)
+        assertEquals(listOf(8), vm.uiState.value.misCursos.map { it.id })
+        assertTrue(vm.uiState.value.puedeEditar(delChef))
+        assertFalse(vm.uiState.value.puedeEditar(cursoGratis))
+
+        vm.establecerRol(Rol.ADMIN)
+        assertEquals(listOf(1, 8), vm.uiState.value.misCursos.map { it.id })
+        assertTrue(vm.uiState.value.puedeEditar(cursoGratis))
+
+        vm.establecerRol(Rol.CLIENTE)
+        assertFalse(vm.uiState.value.puedeCrearCursos)
+        assertTrue(vm.uiState.value.misCursos.isEmpty())
+
+        vm.establecerRol(Rol.CHEF)
+        vm.establecerUsuario(null)
+        assertFalse(vm.uiState.value.puedeCrearCursos)
+        assertTrue(vm.uiState.value.misCursos.isEmpty())
+    }
 
     @Test
     fun `al iniciar carga el catalogo del servidor como invitado`() {

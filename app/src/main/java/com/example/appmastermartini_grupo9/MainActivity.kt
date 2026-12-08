@@ -41,6 +41,7 @@ import com.example.appmastermartini_grupo9.ui.screens.HomeScreen
 import com.example.appmastermartini_grupo9.ui.screens.LoginRegistroScreen
 import com.example.appmastermartini_grupo9.ui.screens.ModoAuth
 import com.example.appmastermartini_grupo9.ui.screens.CursosScreen
+import com.example.appmastermartini_grupo9.ui.screens.EditorCursoScreen
 import com.example.appmastermartini_grupo9.ui.screens.PerfilCreadorScreen
 import com.example.appmastermartini_grupo9.ui.screens.PerfilFotoScreen
 import com.example.appmastermartini_grupo9.ui.screens.PostresMundoScreen
@@ -55,6 +56,7 @@ import com.example.appmastermartini_grupo9.viewmodel.ColeccionesViewModel
 import com.example.appmastermartini_grupo9.viewmodel.ComunidadViewModel
 import com.example.appmastermartini_grupo9.viewmodel.ConfiguracionViewModel
 import com.example.appmastermartini_grupo9.viewmodel.CursosViewModel
+import com.example.appmastermartini_grupo9.viewmodel.EditorCursoViewModel
 import com.example.appmastermartini_grupo9.viewmodel.EstadoViewModel
 import com.example.appmastermartini_grupo9.viewmodel.MainViewModel
 import com.example.appmastermartini_grupo9.viewmodel.PerfilViewModel
@@ -106,6 +108,7 @@ class MainActivity : ComponentActivity() {
             val comunidadViewModel: ComunidadViewModel = viewModel()
             val configuracionViewModel: ConfiguracionViewModel = viewModel()
             val cursosViewModel: CursosViewModel = viewModel()
+            val editorCursoViewModel: EditorCursoViewModel = viewModel(factory = EditorCursoViewModel.Factory)
             val usuarioViewModel: UsuarioViewModel = viewModel()
             val estadoViewModel: EstadoViewModel = viewModel()
             val perfilViewModel: PerfilViewModel = viewModel()
@@ -126,9 +129,10 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(sesionIniciadaDataStore) {
                 if (sesionIniciadaDataStore == true) {
                     mainViewModel.establecerUsuarioRemoto(estadoViewModel.usuarioIdGuardado.first())
-                    val rolGuardado = Rol.desdeTexto(estadoViewModel.rolGuardado.first())
                     estadoViewModel.usuarioGuardado.collectLatest { (nombre, correo, handle) ->
                         if (nombre.isNotBlank() && correo.isNotBlank()) {
+                            // Se lee en cada cambio: al entrar con otra cuenta no debe quedar el rol de la anterior.
+                            val rolGuardado = Rol.desdeTexto(estadoViewModel.rolGuardado.first())
                             mainViewModel.iniciarSesionConDatos(nombre, correo, handle, rol = rolGuardado)
                         }
                     }
@@ -146,6 +150,17 @@ class MainActivity : ComponentActivity() {
             }
             LaunchedEffect(usuarioIdRemoto, rolSesion) {
                 recetasViewModel.establecerSesion(usuarioIdRemoto, rolSesion)
+            }
+            LaunchedEffect(usuarioIdRemoto, rolSesion) {
+                cursosViewModel.establecerRol(rolSesion)
+                editorCursoViewModel.establecerSesion(usuarioIdRemoto, rolSesion)
+            }
+            val mensajeEditorCurso = editorCursoViewModel.uiState.collectAsState().value.mensaje
+            LaunchedEffect(mensajeEditorCurso) {
+                mensajeEditorCurso?.let {
+                    Toast.makeText(this@MainActivity, it, Toast.LENGTH_LONG).show()
+                    editorCursoViewModel.mensajeMostrado()
+                }
             }
             val mensajeRecetas = recetasViewModel.uiState.collectAsState().value.mensaje
             LaunchedEffect(mensajeRecetas) {
@@ -292,7 +307,34 @@ class MainActivity : ComponentActivity() {
                         }
 
                         composable(route = Screen.Cursos.route) {
-                            CursosScreen(mainViewModel = mainViewModel, cursosViewModel = cursosViewModel)
+                            val estadoEditor by editorCursoViewModel.uiState.collectAsState()
+                            CursosScreen(
+                                mainViewModel = mainViewModel,
+                                cursosViewModel = cursosViewModel,
+                                onCrearCurso = {
+                                    editorCursoViewModel.nuevoCurso()
+                                    navController.navigate(Screen.EditorCurso.route)
+                                },
+                                onEditarCurso = { id ->
+                                    editorCursoViewModel.editarCurso(id)
+                                    navController.navigate(Screen.EditorCurso.route)
+                                },
+                                onEliminarCurso = { curso ->
+                                    editorCursoViewModel.eliminarCurso(curso) { cursosViewModel.cargarCursos() }
+                                },
+                                eliminandoCursoId = estadoEditor.eliminandoId
+                            )
+                        }
+
+                        composable(route = Screen.EditorCurso.route) {
+                            EditorCursoScreen(
+                                editorViewModel = editorCursoViewModel,
+                                onCerrar = { navController.popBackStack() },
+                                onGuardado = {
+                                    cursosViewModel.cargarCursos()
+                                    navController.popBackStack()
+                                }
+                            )
                         }
 
                         composable(route = Screen.CamaraFoto.route) {
