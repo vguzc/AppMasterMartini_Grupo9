@@ -19,3 +19,6 @@ local.properties
 
 # Keystore de firma (se entrega aparte, no se publica)
 *.jks
+
+# Instrucciones locales del asistente (no se suben)
+CLAUDE.md
