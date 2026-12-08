@@ -15,6 +15,9 @@ import mastermartini.cursos.dto.CursoRequest;
 import mastermartini.cursos.dto.CursoResponse;
 import mastermartini.cursos.dto.LeccionRequest;
 import mastermartini.cursos.dto.ModuloDto;
+import mastermartini.cursos.dto.PreguntaEditorResponse;
+import mastermartini.cursos.dto.PreguntaRequest;
+import mastermartini.cursos.dto.PreguntasRequest;
 import mastermartini.cursos.dto.UsuarioRemoto;
 import mastermartini.cursos.exception.AccesoDenegadoException;
 import mastermartini.cursos.exception.ConflictoException;
@@ -24,6 +27,7 @@ import mastermartini.cursos.model.Curso;
 import mastermartini.cursos.model.Especialidad;
 import mastermartini.cursos.model.Leccion;
 import mastermartini.cursos.model.Modulo;
+import mastermartini.cursos.model.Pregunta;
 import mastermartini.cursos.model.Rol;
 import mastermartini.cursos.repository.CursoRepository;
 import mastermartini.cursos.repository.InscripcionRepository;
@@ -105,6 +109,47 @@ public class CursoService {
             throw new ConflictoException("El curso con id " + id + " tiene inscripciones y no se puede eliminar");
         }
         repo.delete(curso);
+    }
+
+    // ---- Quiz (M25) ----
+
+    /** Preguntas con la respuesta correcta, para el editor: solo el autor o un ADMIN. */
+    public List<PreguntaEditorResponse> preguntasParaEditar(Long id, Long usuarioId) {
+        Curso curso = buscar(id);
+        exigirAutorOAdmin(curso, usuarioId, "editar");
+        return curso.getPreguntas().stream().map(PreguntaEditorResponse::desde).toList();
+    }
+
+    /**
+     * Reemplaza todo el quiz (numeradas 1..n en el orden recibido). No toca inscripciones ni certificados:
+     * quien ya aprobó o terminó lo conserva; quien no, rinde el quiz nuevo.
+     */
+    public List<PreguntaEditorResponse> reemplazarPreguntas(Long id, PreguntasRequest req, Long usuarioId) {
+        validarOpcionesDistintas(req.getPreguntas());
+        Curso curso = buscar(id);
+        exigirAutorOAdmin(curso, usuarioId, "editar");
+        curso.getPreguntas().clear();
+        // Hibernate inserta antes de borrar: sin este flush chocaría la clave única (curso_id, numero).
+        repo.flush();
+        for (int i = 0; i < req.getPreguntas().size(); i++) {
+            PreguntaRequest pr = req.getPreguntas().get(i);
+            Pregunta pregunta = new Pregunta();
+            pregunta.setNumero(i + 1);
+            pregunta.setEnunciado(pr.getEnunciado().trim());
+            pregunta.setOpciones(pr.getOpciones().stream().map(String::trim).collect(Collectors.joining("\n")));
+            pregunta.setRespuestaCorrecta(pr.getRespuestaCorrecta());
+            curso.agregarPregunta(pregunta);
+        }
+        return repo.saveAndFlush(curso).getPreguntas().stream().map(PreguntaEditorResponse::desde).toList();
+    }
+
+    private void validarOpcionesDistintas(List<PreguntaRequest> preguntas) {
+        for (int i = 0; i < preguntas.size(); i++) {
+            List<String> opciones = preguntas.get(i).getOpciones().stream().map(o -> o.trim().toLowerCase()).toList();
+            if (new HashSet<>(opciones).size() != opciones.size()) {
+                throw new ValidacionException("La pregunta " + (i + 1) + " tiene opciones repetidas");
+            }
+        }
     }
 
     private void exigirAutorOAdmin(Curso curso, Long usuarioId, String accion) {

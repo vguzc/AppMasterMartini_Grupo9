@@ -1767,6 +1767,205 @@
                     }
                 },
                 {
+                    "name": "Guardar quiz del curso propio (200)",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{chefId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseCursos}}/api/cursos/{{cursoId}}/preguntas",
+                            "host": [
+                                "{{baseCursos}}"
+                            ],
+                            "path": [
+                                "api",
+                                "cursos",
+                                "{{cursoId}}",
+                                "preguntas"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"preguntas\": [\n    {\n      \"enunciado\": \"¿Qué grosor tiene la masa sablée estirada?\",\n      \"opciones\": [\n        \"2 mm\",\n        \"4 mm\",\n        \"8 mm\",\n        \"1 cm\"\n      ],\n      \"respuestaCorrecta\": 1\n    },\n    {\n      \"enunciado\": \"¿Qué consistencia de glasé se usa para rellenar?\",\n      \"opciones\": [\n        \"Firme\",\n        \"Media\",\n        \"Fluida\",\n        \"Seca\"\n      ],\n      \"respuestaCorrecta\": 2\n    },\n    {\n      \"enunciado\": \"¿Cuánto debe secar la galleta decorada?\",\n      \"opciones\": [\n        \"10 minutos\",\n        \"1 hora\",\n        \"12 horas\",\n        \"No necesita\"\n      ],\n      \"respuestaCorrecta\": 2\n    }\n  ]\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "description": "M25: reemplaza todo el quiz (3 a 20 preguntas de 4 opciones, respuestaCorrecta 0–3), en el orden de la lista. Autor o ADMIN."
+                },
+                {
+                    "name": "Ver quiz con respuestas como autor (200)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{chefId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseCursos}}/api/cursos/{{cursoId}}/preguntas",
+                            "host": [
+                                "{{baseCursos}}"
+                            ],
+                            "path": [
+                                "api",
+                                "cursos",
+                                "{{cursoId}}",
+                                "preguntas"
+                            ]
+                        }
+                    },
+                    "description": "M25: única ruta que entrega respuestaCorrecta; el catálogo no la trae."
+                },
+                {
+                    "name": "Ver quiz como cliente (403)",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{clienteId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseCursos}}/api/cursos/{{cursoId}}/preguntas",
+                            "host": [
+                                "{{baseCursos}}"
+                            ],
+                            "path": [
+                                "api",
+                                "cursos",
+                                "{{cursoId}}",
+                                "preguntas"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Guardar quiz con 2 preguntas (400)",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{chefId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseCursos}}/api/cursos/{{cursoId}}/preguntas",
+                            "host": [
+                                "{{baseCursos}}"
+                            ],
+                            "path": [
+                                "api",
+                                "cursos",
+                                "{{cursoId}}",
+                                "preguntas"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"preguntas\": [\n    {\n      \"enunciado\": \"¿Qué grosor tiene la masa sablée estirada?\",\n      \"opciones\": [\n        \"2 mm\",\n        \"4 mm\",\n        \"8 mm\",\n        \"1 cm\"\n      ],\n      \"respuestaCorrecta\": 1\n    },\n    {\n      \"enunciado\": \"¿Qué consistencia de glasé se usa para rellenar?\",\n      \"opciones\": [\n        \"Firme\",\n        \"Media\",\n        \"Fluida\",\n        \"Seca\"\n      ],\n      \"respuestaCorrecta\": 2\n    }\n  ]\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Guardar quiz con opción vacía y sin correcta (400)",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{chefId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseCursos}}/api/cursos/{{cursoId}}/preguntas",
+                            "host": [
+                                "{{baseCursos}}"
+                            ],
+                            "path": [
+                                "api",
+                                "cursos",
+                                "{{cursoId}}",
+                                "preguntas"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"preguntas\": [\n    {\n      \"enunciado\": \"¿Sin correcta?\",\n      \"opciones\": [\n        \"a\",\n        \"\",\n        \"c\",\n        \"d\"\n      ]\n    },\n    {\n      \"enunciado\": \"¿Qué consistencia de glasé se usa para rellenar?\",\n      \"opciones\": [\n        \"Firme\",\n        \"Media\",\n        \"Fluida\",\n        \"Seca\"\n      ],\n      \"respuestaCorrecta\": 2\n    },\n    {\n      \"enunciado\": \"¿Cuánto debe secar la galleta decorada?\",\n      \"opciones\": [\n        \"10 minutos\",\n        \"1 hora\",\n        \"12 horas\",\n        \"No necesita\"\n      ],\n      \"respuestaCorrecta\": 2\n    }\n  ]\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "description": "Errores por campo: errores['preguntas[0].opciones[1]'] y errores['preguntas[0].respuestaCorrecta']."
+                },
+                {
+                    "name": "Guardar quiz del curso de Master Martini como chef (403)",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{chefId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseCursos}}/api/cursos/1/preguntas",
+                            "host": [
+                                "{{baseCursos}}"
+                            ],
+                            "path": [
+                                "api",
+                                "cursos",
+                                "1",
+                                "preguntas"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"preguntas\": [\n    {\n      \"enunciado\": \"¿Qué grosor tiene la masa sablée estirada?\",\n      \"opciones\": [\n        \"2 mm\",\n        \"4 mm\",\n        \"8 mm\",\n        \"1 cm\"\n      ],\n      \"respuestaCorrecta\": 1\n    },\n    {\n      \"enunciado\": \"¿Qué consistencia de glasé se usa para rellenar?\",\n      \"opciones\": [\n        \"Firme\",\n        \"Media\",\n        \"Fluida\",\n        \"Seca\"\n      ],\n      \"respuestaCorrecta\": 2\n    },\n    {\n      \"enunciado\": \"¿Cuánto debe secar la galleta decorada?\",\n      \"opciones\": [\n        \"10 minutos\",\n        \"1 hora\",\n        \"12 horas\",\n        \"No necesita\"\n      ],\n      \"respuestaCorrecta\": 2\n    }\n  ]\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
                     "name": "Eliminar curso de Master Martini como chef (403)",
                     "request": {
                         "method": "DELETE",

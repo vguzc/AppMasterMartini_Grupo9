@@ -9,6 +9,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -18,6 +19,9 @@ import mastermartini.cursos.dto.CertificadoResponse;
 import mastermartini.cursos.dto.CursoResponse;
 import mastermartini.cursos.dto.InscripcionResponse;
 import mastermartini.cursos.dto.LeccionResponse;
+import mastermartini.cursos.dto.PreguntaEditorResponse;
+import mastermartini.cursos.dto.PreguntaRequest;
+import mastermartini.cursos.dto.PreguntasRequest;
 import mastermartini.cursos.dto.ResultadoQuizResponse;
 import mastermartini.cursos.dto.UsuarioRemoto;
 import mastermartini.cursos.exception.AccesoDenegadoException;
@@ -96,7 +100,7 @@ class CursosIntegracionTest {
                 .isInstanceOf(ConflictoException.class);
 
         for (long leccionId = 401; leccionId <= 404; leccionId++) {
-            inscripcion = inscripcionService.completarLeccion(id, leccionId);
+            inscripcion = inscripcionService.completarLeccion(id, leccionId, null);
         }
         assertThat(inscripcion.getPorcentaje()).isEqualTo(100);
         assertThat(inscripcion.isQuizDisponible()).isTrue();
@@ -131,7 +135,7 @@ class CursosIntegracionTest {
         assertThat(certificado.getHoras()).isPositive();
 
         ResultadoQuizResponse otraVez = inscripcionService.enviarQuiz(id, correctas, "Otro Nombre");
-        inscripcionService.completarLeccion(id, 401L);
+        inscripcionService.completarLeccion(id, 401L, null);
         assertThat(otraVez.getCertificado().getCodigo()).isEqualTo(certificado.getCodigo());
         assertThat(certificadoService.listarPorUsuario(77L)).extracting(CertificadoResponse::getCodigo)
                 .containsExactly(certificado.getCodigo());
@@ -189,6 +193,106 @@ class CursosIntegracionTest {
         CursoResponse editado = cursoService.actualizar(1L, DatosPrueba.cursoRequest(), 4L);
         assertThat(editado.getTitulo()).isEqualTo("Entremets con Decor Up");
         assertThat(editado.getAutorId()).isNull();
+    }
+
+    // ---- M25: editor del quiz y curso sin quiz ----
+
+    private PreguntasRequest tresPreguntas(int correcta) {
+        return new PreguntasRequest(List.of(
+                new PreguntaRequest("¿Uno?", List.of("a", "b", "c", "d"), correcta),
+                new PreguntaRequest("¿Dos?", List.of("a", "b", "c", "d"), correcta),
+                new PreguntaRequest("¿Tres?", List.of("a", "b", "c", "d"), correcta)));
+    }
+
+    @Test
+    @Transactional
+    void cursoSinQuizTerminaConLasLeccionesYLuegoSeLeAgreganPreguntas() {
+        when(usuarios.obtener(2L)).thenReturn(new UsuarioRemoto(2L, "Ana Pérez", Rol.CHEF));
+        CursoResponse curso = cursoService.crear(DatosPrueba.cursoRequest(), 2L);
+        assertThat(curso.getPreguntas()).isEmpty();
+
+        Long id = inscripcionService.inscribir(curso.getId(), 78L).getId();
+        InscripcionResponse r = inscripcionService.completarLeccion(id, curso.getLecciones().get(0).getId(), "Vale Soto");
+        assertThat(r.isTerminada()).isFalse();
+        r = inscripcionService.completarLeccion(id, curso.getLecciones().get(1).getId(), "Vale Soto");
+        assertThat(r.isTerminada()).isTrue();
+        assertThat(r.isQuizDisponible()).isFalse();
+        assertThat(certificadoService.listarPorUsuario(78L)).singleElement()
+                .satisfies(c -> assertThat(c.getUsuarioNombre()).isEqualTo("Vale Soto"));
+
+        // Otro alumno a medio camino cuando el chef agrega el quiz: ahora debe rendirlo.
+        Long otro = inscripcionService.inscribir(curso.getId(), 79L).getId();
+        inscripcionService.completarLeccion(otro, curso.getLecciones().get(0).getId(), null);
+
+        List<PreguntaEditorResponse> guardadas = cursoService.reemplazarPreguntas(curso.getId(), tresPreguntas(2), 2L);
+        assertThat(guardadas).extracting(PreguntaEditorResponse::getNumero).containsExactly(1, 2, 3);
+        assertThat(cursoService.obtener(curso.getId()).getPreguntas()).hasSize(3);
+        assertThat(cursoService.preguntasParaEditar(curso.getId(), 2L))
+                .extracting(PreguntaEditorResponse::getRespuestaCorrecta).containsExactly(2, 2, 2);
+
+        assertThat(inscripcionService.listarPorUsuario(78L).get(0).isTerminada()).isTrue();
+        assertThat(certificadoService.listarPorUsuario(78L)).hasSize(1);
+
+        r = inscripcionService.completarLeccion(otro, curso.getLecciones().get(1).getId(), null);
+        assertThat(r.isTerminada()).isFalse();
+        assertThat(r.isQuizDisponible()).isTrue();
+        assertThat(inscripcionService.enviarQuiz(otro, List.of(2, 2, 2), "Pedro").getInscripcion().isTerminada()).isTrue();
+    }
+
+    @Test
+    @Transactional
+    void reemplazarElQuizDeLaSemillaConservaLaAprobacion() {
+        when(usuarios.obtener(4L)).thenReturn(new UsuarioRemoto(4L, "Admin Martini", Rol.ADMIN));
+        Long id = inscripcionService.inscribir(4L, 80L).getId();
+        for (long leccionId = 401; leccionId <= 404; leccionId++) {
+            inscripcionService.completarLeccion(id, leccionId, null);
+        }
+        assertThat(inscripcionService.enviarQuiz(id, respuestasCorrectas(4L), "Ana").isAprobado()).isTrue();
+
+        // Dos veces seguidas: la clave única (curso_id, numero) no debe chocar al reemplazar.
+        cursoService.reemplazarPreguntas(4L, tresPreguntas(1), 4L);
+        cursoService.reemplazarPreguntas(4L, tresPreguntas(3), 4L);
+        cursoRepository.flush();
+
+        assertThat(cursoService.preguntasParaEditar(4L, 4L))
+                .extracting(PreguntaEditorResponse::getRespuestaCorrecta).containsExactly(3, 3, 3);
+        InscripcionResponse guardada = inscripcionService.listarPorUsuario(80L).get(0);
+        assertThat(guardada.isTerminada()).isTrue();
+        assertThat(guardada.isQuizAprobado()).isTrue();
+        assertThat(certificadoService.listarPorUsuario(80L)).hasSize(1);
+    }
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    /** V7 termina las inscripciones que ya tenían todo completo en un curso sin quiz, y solo esas. */
+    @Test
+    @Transactional
+    void migracionV7TerminaSoloCursosSinQuizCompletos() throws Exception {
+        when(usuarios.obtener(2L)).thenReturn(new UsuarioRemoto(2L, "Ana Pérez", Rol.CHEF));
+        CursoResponse sinQuiz = cursoService.crear(DatosPrueba.cursoRequest(), 2L);
+        Long completa = inscripcionService.inscribir(sinQuiz.getId(), 81L).getId();
+        Long aMedias = inscripcionService.inscribir(sinQuiz.getId(), 82L).getId();
+        for (LeccionResponse l : sinQuiz.getLecciones()) {
+            inscripcionService.completarLeccion(completa, l.getId(), null);
+        }
+        inscripcionService.completarLeccion(aMedias, sinQuiz.getLecciones().get(0).getId(), null);
+        Long conQuiz = inscripcionService.inscribir(4L, 83L).getId();
+        for (long leccionId = 401; leccionId <= 404; leccionId++) {
+            inscripcionService.completarLeccion(conQuiz, leccionId, null);
+        }
+        cursoRepository.flush();
+        // Estado anterior a M25: nadie terminado.
+        jdbc.update("UPDATE inscripciones SET fecha_termino = NULL WHERE id IN (?, ?, ?)", completa, aMedias, conQuiz);
+
+        String v7 = new String(getClass().getResourceAsStream("/db/migration/V7__curso_sin_quiz_termina.sql").readAllBytes(),
+                java.nio.charset.StandardCharsets.UTF_8);
+        jdbc.execute(v7.lines().filter(l -> !l.startsWith("--")).collect(java.util.stream.Collectors.joining("\n")).replace(";", ""));
+
+        String sql = "SELECT fecha_termino IS NOT NULL FROM inscripciones WHERE id = ?";
+        assertThat(jdbc.queryForObject(sql, Boolean.class, completa)).isTrue();
+        assertThat(jdbc.queryForObject(sql, Boolean.class, aMedias)).isFalse();
+        assertThat(jdbc.queryForObject(sql, Boolean.class, conQuiz)).isFalse();
     }
 
     private List<Integer> respuestasCorrectas(Long cursoId) {

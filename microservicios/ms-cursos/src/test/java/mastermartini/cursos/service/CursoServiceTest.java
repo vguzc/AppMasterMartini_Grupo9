@@ -23,6 +23,9 @@ import mastermartini.cursos.dto.CursoRequest;
 import mastermartini.cursos.dto.CursoResponse;
 import mastermartini.cursos.dto.LeccionRequest;
 import mastermartini.cursos.dto.ModuloDto;
+import mastermartini.cursos.dto.PreguntaEditorResponse;
+import mastermartini.cursos.dto.PreguntaRequest;
+import mastermartini.cursos.dto.PreguntasRequest;
 import mastermartini.cursos.dto.UsuarioRemoto;
 import mastermartini.cursos.exception.AccesoDenegadoException;
 import mastermartini.cursos.exception.ConflictoException;
@@ -416,5 +419,117 @@ class CursoServiceTest {
         assertThatThrownBy(() -> service.eliminar(1L, CHEF_ID))
                 .isInstanceOf(ServicioNoDisponibleException.class);
         verify(repo, never()).delete(any());
+    }
+
+    // ---- Quiz (M25) ----
+
+    private PreguntasRequest tresPreguntas() {
+        return new PreguntasRequest(List.of(
+                new PreguntaRequest("  ¿Temperatura de templado?  ", List.of(" 31 °C ", "45 °C", "20 °C", "60 °C"), 0),
+                new PreguntaRequest("¿Qué es Decor Up?", List.of("Un glaseado", "Una crema vegetal", "Un colorante", "Una harina"), 1),
+                new PreguntaRequest("¿Cuánto reposa la ganache?", List.of("1 h", "12 h", "5 min", "Nada"), 1)));
+    }
+
+    @Test
+    void preguntasParaEditarIncluyenLaRespuestaCorrecta() {
+        when(repo.findById(1L)).thenReturn(Optional.of(cursoDelChef()));
+        comoChef();
+
+        List<PreguntaEditorResponse> preguntas = service.preguntasParaEditar(1L, CHEF_ID);
+
+        assertThat(preguntas).hasSize(5);
+        assertThat(preguntas).extracting(PreguntaEditorResponse::getRespuestaCorrecta)
+                .containsExactlyElementsOf(DatosPrueba.RESPUESTAS_CORRECTAS);
+        assertThat(preguntas.get(0).getOpciones()).containsExactly("A", "B", "C", "D");
+    }
+
+    @Test
+    void preguntasParaEditarDeCursoAjenoLanza403() {
+        when(repo.findById(1L)).thenReturn(Optional.of(cursoDelChef()));
+        usuario(OTRO_CHEF_ID, "Otro Chef", Rol.CHEF);
+
+        assertThatThrownBy(() -> service.preguntasParaEditar(1L, OTRO_CHEF_ID))
+                .isInstanceOf(AccesoDenegadoException.class);
+    }
+
+    @Test
+    void preguntasParaEditarComoClienteLanza403() {
+        when(repo.findById(1L)).thenReturn(Optional.of(cursoDelChef()));
+        usuario(CLIENTE_ID, "Demo", Rol.CLIENTE);
+
+        assertThatThrownBy(() -> service.preguntasParaEditar(1L, CLIENTE_ID))
+                .isInstanceOf(AccesoDenegadoException.class);
+    }
+
+    @Test
+    void reemplazarPreguntasNumeraEnOrdenYLimpiaEspacios() {
+        Curso curso = cursoDelChef();
+        when(repo.findById(1L)).thenReturn(Optional.of(curso));
+        when(repo.saveAndFlush(curso)).thenReturn(curso);
+        comoChef();
+
+        List<PreguntaEditorResponse> r = service.reemplazarPreguntas(1L, tresPreguntas(), CHEF_ID);
+
+        assertThat(r).extracting(PreguntaEditorResponse::getNumero).containsExactly(1, 2, 3);
+        assertThat(r.get(0).getEnunciado()).isEqualTo("¿Temperatura de templado?");
+        assertThat(r.get(0).getOpciones()).containsExactly("31 °C", "45 °C", "20 °C", "60 °C");
+        assertThat(r).extracting(PreguntaEditorResponse::getRespuestaCorrecta).containsExactly(0, 1, 1);
+        assertThat(curso.getPreguntas()).hasSize(3).allMatch(p -> p.getCurso() == curso);
+        verify(repo).flush();
+    }
+
+    @Test
+    void reemplazarPreguntasDeSemillaComoAdminSePermite() {
+        Curso semilla = DatosPrueba.curso();
+        when(repo.findById(1L)).thenReturn(Optional.of(semilla));
+        when(repo.saveAndFlush(semilla)).thenReturn(semilla);
+        usuario(ADMIN_ID, "Admin", Rol.ADMIN);
+
+        assertThat(service.reemplazarPreguntas(1L, tresPreguntas(), ADMIN_ID)).hasSize(3);
+    }
+
+    @Test
+    void reemplazarPreguntasDeSemillaComoChefLanza403SinTocarElQuiz() {
+        Curso semilla = DatosPrueba.curso();
+        when(repo.findById(1L)).thenReturn(Optional.of(semilla));
+        comoChef();
+
+        assertThatThrownBy(() -> service.reemplazarPreguntas(1L, tresPreguntas(), CHEF_ID))
+                .isInstanceOf(AccesoDenegadoException.class)
+                .hasMessage("Los cursos de Master Martini solo los puede editar un administrador");
+        assertThat(semilla.getPreguntas()).hasSize(5);
+        verify(repo, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void reemplazarPreguntasConOpcionesRepetidasLanza400SinConsultarUsuarios() {
+        PreguntasRequest req = tresPreguntas();
+        req.getPreguntas().get(1).setOpciones(List.of("Sí", "No", " sí ", "Tal vez"));
+
+        assertThatThrownBy(() -> service.reemplazarPreguntas(1L, req, CHEF_ID))
+                .isInstanceOf(ValidacionException.class)
+                .hasMessage("La pregunta 2 tiene opciones repetidas");
+        verifyNoInteractions(usuarios);
+    }
+
+    @Test
+    void reemplazarPreguntasDeCursoInexistenteLanza404() {
+        when(repo.findById(9L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.reemplazarPreguntas(9L, tresPreguntas(), CHEF_ID))
+                .isInstanceOf(RecursoNoEncontradoException.class);
+        verifyNoInteractions(usuarios);
+    }
+
+    @Test
+    void editarElCursoNoTocaLasPreguntas() {
+        Curso curso = cursoDelChef();
+        when(repo.findById(1L)).thenReturn(Optional.of(curso));
+        when(repo.save(curso)).thenReturn(curso);
+        comoChef();
+
+        service.actualizar(1L, DatosPrueba.cursoRequest(), CHEF_ID);
+
+        assertThat(curso.getPreguntas()).hasSize(5);
     }
 }

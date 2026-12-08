@@ -109,7 +109,7 @@ class InscripcionControllerTest {
 
     @Test
     void completarLeccionDevuelve200() throws Exception {
-        when(service.completarLeccion(5L, 101L)).thenReturn(respuesta(List.of(101L), null));
+        when(service.completarLeccion(5L, 101L, null)).thenReturn(respuesta(List.of(101L), null));
 
         mockMvc.perform(put("/api/inscripciones/5/lecciones/101"))
                 .andExpect(status().isOk())
@@ -120,7 +120,7 @@ class InscripcionControllerTest {
     @Test
     void completarUltimaLeccionDevuelveTerminada() throws Exception {
         LocalDateTime termino = LocalDateTime.of(2026, 12, 2, 18, 30);
-        when(service.completarLeccion(5L, 103L)).thenReturn(respuesta(List.of(101L, 102L, 103L), termino));
+        when(service.completarLeccion(5L, 103L, null)).thenReturn(respuesta(List.of(101L, 102L, 103L), termino));
 
         mockMvc.perform(put("/api/inscripciones/5/lecciones/103"))
                 .andExpect(status().isOk())
@@ -131,7 +131,7 @@ class InscripcionControllerTest {
 
     @Test
     void completarEnInscripcionInexistenteDevuelve404() throws Exception {
-        when(service.completarLeccion(9L, 101L))
+        when(service.completarLeccion(9L, 101L, null))
                 .thenThrow(new RecursoNoEncontradoException("Inscripción con id 9 no encontrada"));
 
         mockMvc.perform(put("/api/inscripciones/9/lecciones/101"))
@@ -225,5 +225,23 @@ class InscripcionControllerTest {
     void completarConIdNoNumericoDevuelve400() throws Exception {
         mockMvc.perform(put("/api/inscripciones/5/lecciones/abc"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void completarLeccionPasaElNombreParaElCertificado() throws Exception {
+        LocalDateTime termino = LocalDateTime.of(2026, 12, 2, 18, 30);
+        when(service.completarLeccion(5L, 103L, "Valentina Soto")).thenReturn(respuesta(List.of(101L, 102L, 103L), termino));
+
+        mockMvc.perform(put("/api/inscripciones/5/lecciones/103").param("usuarioNombre", "Valentina Soto"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.terminada").value(true));
+    }
+
+    @Test
+    void completarLeccionConNombreMuyLargoDevuelve400() throws Exception {
+        mockMvc.perform(put("/api/inscripciones/5/lecciones/103").param("usuarioNombre", "x".repeat(101)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje").value("El nombre no puede superar los 100 caracteres"));
+        verify(service, never()).completarLeccion(any(), any(), any());
     }
 }

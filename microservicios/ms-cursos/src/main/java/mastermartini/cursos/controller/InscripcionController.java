@@ -17,6 +17,7 @@ import mastermartini.cursos.dto.InscripcionRequest;
 import mastermartini.cursos.dto.InscripcionResponse;
 import mastermartini.cursos.dto.QuizRequest;
 import mastermartini.cursos.dto.ResultadoQuizResponse;
+import mastermartini.cursos.exception.ValidacionException;
 import mastermartini.cursos.service.InscripcionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -40,8 +41,12 @@ public class InscripcionController {
     }
 
     @PutMapping("/inscripciones/{id}/lecciones/{leccionId}")
-    public ResponseEntity<InscripcionResponse> completarLeccion(@PathVariable Long id, @PathVariable Long leccionId) {
-        return ResponseEntity.ok(service.completarLeccion(id, leccionId));
+    public ResponseEntity<InscripcionResponse> completarLeccion(@PathVariable Long id, @PathVariable Long leccionId,
+            @RequestParam(required = false) String usuarioNombre) {
+        if (usuarioNombre != null && usuarioNombre.length() > 100) {
+            throw new ValidacionException("El nombre no puede superar los 100 caracteres");
+        }
+        return ResponseEntity.ok(service.completarLeccion(id, leccionId, usuarioNombre));
     }
 
     @PostMapping("/inscripciones/{id}/quiz")

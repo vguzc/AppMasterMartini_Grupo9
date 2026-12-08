@@ -108,7 +108,7 @@ class InscripcionServiceTest {
         when(repo.findById(5L)).thenReturn(Optional.of(i));
         when(repo.save(any(Inscripcion.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        InscripcionResponse r = service.completarLeccion(5L, 101L);
+        InscripcionResponse r = service.completarLeccion(5L, 101L, null);
 
         assertThat(r.getLeccionesCompletadas()).containsExactly(101L);
         assertThat(r.isTerminada()).isFalse();
@@ -122,7 +122,7 @@ class InscripcionServiceTest {
         when(repo.findById(5L)).thenReturn(Optional.of(i));
         when(repo.save(any(Inscripcion.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        InscripcionResponse r = service.completarLeccion(5L, 103L);
+        InscripcionResponse r = service.completarLeccion(5L, 103L, null);
 
         assertThat(r.getPorcentaje()).isEqualTo(100);
         assertThat(r.isQuizDisponible()).isTrue();
@@ -138,7 +138,7 @@ class InscripcionServiceTest {
         when(repo.findById(5L)).thenReturn(Optional.of(i));
         when(repo.save(any(Inscripcion.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        InscripcionResponse r = service.completarLeccion(5L, 103L);
+        InscripcionResponse r = service.completarLeccion(5L, 103L, null);
 
         assertThat(r.isTerminada()).isTrue();
         assertThat(r.getFechaTermino()).isNotNull();
@@ -197,7 +197,7 @@ class InscripcionServiceTest {
         when(repo.findById(5L)).thenReturn(Optional.of(i));
         when(repo.save(any(Inscripcion.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        service.completarLeccion(5L, 101L);
+        service.completarLeccion(5L, 101L, null);
 
         verify(certificadoService, never()).emitir(any(), isNull());
     }
@@ -267,7 +267,7 @@ class InscripcionServiceTest {
         when(repo.findById(5L)).thenReturn(Optional.of(i));
         when(repo.save(any(Inscripcion.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        InscripcionResponse r = service.completarLeccion(5L, 103L);
+        InscripcionResponse r = service.completarLeccion(5L, 103L, null);
 
         assertThat(r.getLeccionesCompletadas()).containsExactly(101L, 102L, 103L);
         assertThat(r.getFechaTermino()).isEqualTo(termino);
@@ -277,7 +277,7 @@ class InscripcionServiceTest {
     void completarEnInscripcionInexistenteLanza404() {
         when(repo.findById(9L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.completarLeccion(9L, 101L))
+        assertThatThrownBy(() -> service.completarLeccion(9L, 101L, null))
                 .isInstanceOf(RecursoNoEncontradoException.class)
                 .hasMessage("Inscripción con id 9 no encontrada");
     }
@@ -287,9 +287,71 @@ class InscripcionServiceTest {
         Curso curso = DatosPrueba.curso();
         when(repo.findById(5L)).thenReturn(Optional.of(DatosPrueba.inscripcion(curso)));
 
-        assertThatThrownBy(() -> service.completarLeccion(5L, 999L))
+        assertThatThrownBy(() -> service.completarLeccion(5L, 999L, null))
                 .isInstanceOf(RecursoNoEncontradoException.class)
                 .hasMessage("La lección 999 no pertenece al curso de la inscripción");
         verify(repo, never()).save(any());
+    }
+
+    // ---- Curso sin quiz (M25) ----
+
+    @Test
+    void cursoSinPreguntasTerminaAlCompletarLasLeccionesConElNombre() {
+        Curso curso = DatosPrueba.curso();
+        curso.getPreguntas().clear();
+        Inscripcion i = DatosPrueba.inscripcion(curso);
+        i.getLeccionesCompletadas().addAll(Set.of(101L, 102L));
+        when(repo.findById(5L)).thenReturn(Optional.of(i));
+        when(repo.save(any(Inscripcion.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        InscripcionResponse r = service.completarLeccion(5L, 103L, "Valentina Soto");
+
+        assertThat(r.isTerminada()).isTrue();
+        assertThat(r.getFechaTermino()).isNotNull();
+        assertThat(r.isQuizDisponible()).isFalse();
+        assertThat(r.isQuizAprobado()).isFalse();
+        verify(certificadoService).emitir(i, "Valentina Soto");
+    }
+
+    @Test
+    void cursoSinPreguntasConLeccionesPendientesNoTermina() {
+        Curso curso = DatosPrueba.curso();
+        curso.getPreguntas().clear();
+        Inscripcion i = DatosPrueba.inscripcion(curso);
+        when(repo.findById(5L)).thenReturn(Optional.of(i));
+        when(repo.save(any(Inscripcion.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        InscripcionResponse r = service.completarLeccion(5L, 101L, "Valentina Soto");
+
+        assertThat(r.isTerminada()).isFalse();
+        assertThat(r.isQuizDisponible()).isFalse();
+        verify(certificadoService, never()).emitir(any(), any());
+    }
+
+    @Test
+    void cursoConPreguntasSigueExigiendoElQuizAunqueVengaElNombre() {
+        Inscripcion i = DatosPrueba.inscripcion(DatosPrueba.curso());
+        i.getLeccionesCompletadas().addAll(Set.of(101L, 102L));
+        when(repo.findById(5L)).thenReturn(Optional.of(i));
+        when(repo.save(any(Inscripcion.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        InscripcionResponse r = service.completarLeccion(5L, 103L, "Valentina Soto");
+
+        assertThat(r.isTerminada()).isFalse();
+        assertThat(r.isQuizDisponible()).isTrue();
+        verify(certificadoService, never()).emitir(any(), any());
+    }
+
+    @Test
+    void quizEnCursoSinPreguntasLanza409() {
+        Curso curso = DatosPrueba.curso();
+        curso.getPreguntas().clear();
+        Inscripcion i = DatosPrueba.inscripcion(curso);
+        i.getLeccionesCompletadas().addAll(Set.of(101L, 102L, 103L));
+        when(repo.findById(5L)).thenReturn(Optional.of(i));
+
+        assertThatThrownBy(() -> service.enviarQuiz(5L, List.of(0, 1, 2), null))
+                .isInstanceOf(ConflictoException.class)
+                .hasMessage("Este curso no tiene quiz");
     }
 }
