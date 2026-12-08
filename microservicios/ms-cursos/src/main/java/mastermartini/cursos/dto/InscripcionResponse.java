@@ -23,6 +23,7 @@ public class InscripcionResponse {
     private int porcentaje;
     private boolean terminada;
     private LocalDateTime fechaTermino;
+    /** Lecciones completas y el curso tiene quiz (un curso sin preguntas nunca lo tiene disponible, M25). */
     private boolean quizDisponible;
     private boolean quizAprobado;
     private Integer quizPorcentaje;
@@ -37,6 +38,6 @@ public class InscripcionResponse {
                 i.getId(), i.getUsuarioId(), i.getCurso().getId(), i.getCurso().getTitulo(),
                 i.getFechaInscripcion(), completadas, total, porcentaje,
                 i.getFechaTermino() != null, i.getFechaTermino(),
-                todasCompletadas, i.isQuizAprobado(), i.getQuizPorcentaje());
+                todasCompletadas && !i.getCurso().getPreguntas().isEmpty(), i.isQuizAprobado(), i.getQuizPorcentaje());
     }
 }

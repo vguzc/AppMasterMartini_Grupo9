@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import mastermartini.cursos.dto.CursoRequest;
 import mastermartini.cursos.dto.CursoResponse;
+import mastermartini.cursos.dto.PreguntaEditorResponse;
+import mastermartini.cursos.dto.PreguntasRequest;
 import mastermartini.cursos.service.CursoService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -50,6 +52,20 @@ public class CursoController {
     public ResponseEntity<CursoResponse> actualizar(@PathVariable Long id,
             @RequestHeader(CABECERA_USUARIO) Long usuarioId, @Valid @RequestBody CursoRequest req) {
         return ResponseEntity.ok(service.actualizar(id, req, usuarioId));
+    }
+
+    /** Quiz con las respuestas correctas (M25): solo el autor o un ADMIN. */
+    @GetMapping("/{id}/preguntas")
+    public ResponseEntity<List<PreguntaEditorResponse>> preguntas(@PathVariable Long id,
+            @RequestHeader(CABECERA_USUARIO) Long usuarioId) {
+        return ResponseEntity.ok(service.preguntasParaEditar(id, usuarioId));
+    }
+
+    /** Reemplaza el quiz completo (3 a 20 preguntas, 4 opciones, una correcta); mismos permisos que editar. */
+    @PutMapping("/{id}/preguntas")
+    public ResponseEntity<List<PreguntaEditorResponse>> reemplazarPreguntas(@PathVariable Long id,
+            @RequestHeader(CABECERA_USUARIO) Long usuarioId, @Valid @RequestBody PreguntasRequest req) {
+        return ResponseEntity.ok(service.reemplazarPreguntas(id, req, usuarioId));
     }
 
     @DeleteMapping("/{id}")

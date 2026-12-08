@@ -245,9 +245,11 @@ Desde M22 (`V4__multimedia_y_productos.sql`) ya no existe `productoMartini`: el 
 | POST   | `/api/cursos` + cabecera `X-Usuario-Id`       | 201, 400, 401, 403, 503 |
 | PUT    | `/api/cursos/{id}` + cabecera `X-Usuario-Id`  | 200, 400, 401, 403, 404, 503 |
 | DELETE | `/api/cursos/{id}` + cabecera `X-Usuario-Id`  | 204, 401, 403, 404, 409 (tiene inscripciones), 503 |
+| GET    | `/api/cursos/{id}/preguntas` + cabecera `X-Usuario-Id` | 200 quiz **con** la respuesta correcta (autor o ADMIN), 401, 403, 404, 503 |
+| PUT    | `/api/cursos/{id}/preguntas` + cabecera `X-Usuario-Id` | 200 quiz guardado, 400, 401, 403, 404, 503 |
 | POST   | `/api/cursos/{id}/inscripciones`              | 201, 400, 404, 409 (ya inscrito) |
 | GET    | `/api/inscripciones?usuarioId=3`              | 200 lista, 400 sin `usuarioId` |
-| PUT    | `/api/inscripciones/{id}/lecciones/{leccionId}` | 200, 404 (inscripción inexistente o lección de otro curso) |
+| PUT    | `/api/inscripciones/{id}/lecciones/{leccionId}?usuarioNombre=` | 200, 400 (nombre > 100), 404 (inscripción inexistente o lección de otro curso) |
 | POST   | `/api/inscripciones/{id}/quiz`                | 200 resultado (con `certificado` si el curso quedó terminado), 400 (faltan respuestas, opción inválida o nombre > 100), 404, 409 (lecciones pendientes) |
 | GET    | `/api/certificados?usuarioId=3`               | 200 lista (los más nuevos primero), 400 sin `usuarioId` |
 | GET    | `/api/certificados/{codigo}`                  | 200 (verificación pública), 404 código inexistente |
@@ -278,10 +280,27 @@ Request de curso (`POST`/`PUT`):
 - `imagen` (portada) y `lecciones[].video` (opcionales, `null` = sin archivo), desde M24 con la misma regla que ms-recetas: o el **nombre de un recurso de la app** (minúsculas, dígitos y `_`, ej. `curso_gelato_orasi`, `video_don_saco_roto_1`) o el **camino que devolvió `POST /api/media` de ms-cursos** (`/media/<uuid>.jpg|png|webp` para la portada, `/media/<uuid>.mp4` para el video). Una URL completa, otra extensión o un texto vacío → **400** con el error en `errores.imagen` / `errores['lecciones[0].video']`. Máximo 100 caracteres (largo de la columna).
 - `chef` es opcional (máx. 100): sin él se usa el nombre del autor (al crear) o se conserva el actual (al editar).
 - Dos lecciones con el mismo `numero` → 400.
-- `modulos` (opcional): `[{"numero":1,"titulo":"Base"}, ...]`; cada lección puede indicar `modulo` (por defecto 1, debe existir), `contenido` (texto con `# Objetivo`, `# Insumos`, `# Paso a paso`, `# Errores comunes`) y `video` (ver arriba). Sin `modulos`, al crear se usa un módulo 1 y al editar se conservan los actuales. Las preguntas del quiz no se editan por la API (vienen de la migración).
+- `modulos` (opcional): `[{"numero":1,"titulo":"Base"}, ...]`; cada lección puede indicar `modulo` (por defecto 1, debe existir), `contenido` (texto con `# Objetivo`, `# Insumos`, `# Paso a paso`, `# Errores comunes`) y `video` (ver arriba). Sin `modulos`, al crear se usa un módulo 1 y al editar se conservan los actuales. Este request no toca las preguntas del quiz: se editan con `PUT /api/cursos/{id}/preguntas` (M25, abajo).
 - **PUT sincroniza las lecciones por `numero`:** las que ya existen se editan y conservan su id (y el progreso de los alumnos), las nuevas se crean y las que no vienen se eliminan.
 
 La respuesta trae además `id`, `autorId` (`null` en los cursos de Master Martini), `esGratuito`, `leccionesCount`, cada lección con su `id`, `modulo` y `video`, los `modulos` y las `preguntas` del quiz (`id`, `numero`, `enunciado`, `opciones`) **sin la respuesta correcta**: la corrección se hace solo en el servidor.
+
+**Editor del quiz (M25).** Mismos permisos que editar el curso (autor o `ADMIN`; los cursos semilla solo `ADMIN`), con la cabecera `X-Usuario-Id`:
+
+- `GET /api/cursos/{id}/preguntas` → las preguntas **con** `respuestaCorrecta` (índice 0–3). Es la única ruta que la entrega; el catálogo sigue sin ella.
+- `PUT /api/cursos/{id}/preguntas` **reemplaza todo el quiz**, en el orden de la lista (se numeran 1..n):
+
+```json
+{"preguntas":[
+  {"enunciado":"¿Temperatura de trabajo de la cobertura oscura?","opciones":["45 °C","31 °C","20 °C","60 °C"],"respuestaCorrecta":1},
+  {"enunciado":"...","opciones":["...","...","...","..."],"respuestaCorrecta":0},
+  {"enunciado":"...","opciones":["...","...","...","..."],"respuestaCorrecta":3}]}
+```
+
+- Reglas (400 con el campo en `errores`, p. ej. `errores['preguntas[0].opciones[1]']`): de **3 a 20 preguntas**; `enunciado` obligatorio (máx. 300); **exactamente 4 opciones** no vacías (máx. 150, sin saltos de línea); `respuestaCorrecta` obligatoria entre 0 y 3. Opciones repetidas en una pregunta (sin distinguir mayúsculas) → 400 en `mensaje`. No se puede dejar un curso sin quiz por esta ruta.
+- Cambiar el quiz **no toca inscripciones ni certificados**: quien ya aprobó o terminó lo conserva; quien no, rinde el quiz nuevo.
+
+**Curso sin quiz (M25, migración `V7__curso_sin_quiz_termina.sql`).** Un curso sin preguntas (p. ej. recién creado desde la app) **termina al completar todas sus lecciones**: `quizDisponible` queda en `false` y el certificado se emite en el `PUT …/lecciones/{leccionId}` que completa la última. Para que lleve el nombre, ese `PUT` acepta `?usuarioNombre=` (opcional, máx. 100; sin él, "Estudiante Master Martini"). V7 termina las inscripciones que ya tenían todo completo en un curso sin preguntas; su certificado se emite al listar `GET /api/certificados?usuarioId=`.
 
 Inscripción: `POST /api/cursos/4/inscripciones` con `{"usuarioId":3}` (el id de ms-usuarios; este servicio no lo consulta). Respuesta:
 
@@ -291,7 +310,7 @@ Inscripción: `POST /api/cursos/4/inscripciones` con `{"usuarioId":3}` (el id de
  "totalLecciones":4,"porcentaje":100,"terminada":true,"fechaTermino":"2026-12-02T00:44:36"}
 ```
 
-La respuesta incluye además `quizDisponible` (todas las lecciones completadas), `quizAprobado` y `quizPorcentaje` (mejor resultado; `null` si no lo ha rendido). Marcar una lección ya completada no cambia nada.
+La respuesta incluye además `quizDisponible` (todas las lecciones completadas y el curso tiene quiz), `quizAprobado` y `quizPorcentaje` (mejor resultado; `null` si no lo ha rendido). Marcar una lección ya completada no cambia nada.
 
 **Quiz final y término del curso (M13):** `POST /api/inscripciones/{id}/quiz` con `{"respuestas":[0,3,2,1,0]}` (índice de la opción elegida en cada pregunta, en orden). Solo se puede rendir con todas las lecciones completadas (409 si no). Se aprueba con **60% o más** (con 5 preguntas, 3 correctas aprueban); se puede repetir y se guarda el mejor porcentaje. Respuesta:
 
@@ -300,7 +319,7 @@ La respuesta incluye además `quizDisponible` (todas las lecciones completadas),
  "inscripcion":{"id":1,"porcentaje":100,"terminada":true,"quizAprobado":true,"quizPorcentaje":60,"...":"..."}}
 ```
 
-El curso queda `terminada: true` (con `fechaTermino`) cuando están **todas las lecciones completadas y el quiz aprobado**. Las inscripciones que ya habían terminado antes de V4 quedan con el quiz aprobado.
+El curso queda `terminada: true` (con `fechaTermino`) cuando están **todas las lecciones completadas y el quiz aprobado** (o, desde M25, todas las lecciones si el curso no tiene preguntas). Las inscripciones que ya habían terminado antes de V4 quedan con el quiz aprobado.
 
 **Certificados (M14, migración `V5__certificados.sql`):** al terminar un curso se emite un certificado, **uno solo por inscripción**: rendir el quiz otra vez o volver a completar una lección devuelve el mismo. El quiz no consulta ms-usuarios (solo las escrituras de cursos lo hacen, M17), así que la app manda el nombre en el quiz (`"usuarioNombre"`, opcional, máx. 100); sin nombre se imprime "Estudiante Master Martini". El nombre que queda es el del primer envío que terminó el curso. El certificado guarda una copia de los datos (el título y el chef no cambian aunque después se edite el curso) y las horas se redondean desde la duración del curso ("3h 20m" → 3, "2h 30m" → 3, mínimo 1). Respuesta del quiz aprobado:
 

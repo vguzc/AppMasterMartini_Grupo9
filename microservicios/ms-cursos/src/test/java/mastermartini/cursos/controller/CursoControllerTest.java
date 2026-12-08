@@ -26,6 +26,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import mastermartini.cursos.DatosPrueba;
 import mastermartini.cursos.dto.CursoRequest;
 import mastermartini.cursos.dto.CursoResponse;
+import mastermartini.cursos.dto.PreguntaEditorResponse;
+import mastermartini.cursos.dto.PreguntasRequest;
 import mastermartini.cursos.exception.AccesoDenegadoException;
 import mastermartini.cursos.exception.ConflictoException;
 import mastermartini.cursos.exception.RecursoNoEncontradoException;
@@ -391,5 +393,126 @@ class CursoControllerTest {
                 .andExpect(jsonPath("$.status").value(503))
                 .andExpect(jsonPath("$.mensaje").value(
                         "No se pudo verificar el usuario: ms-usuarios no está disponible. Intenta más tarde."));
+    }
+
+    // ---- Quiz (M25) ----
+
+    private static final String PREGUNTAS_VALIDAS = """
+            {"preguntas":[
+              {"enunciado":"¿Temperatura de templado?","opciones":["31 °C","45 °C","20 °C","60 °C"],"respuestaCorrecta":0},
+              {"enunciado":"¿Qué es Decor Up?","opciones":["Glaseado","Crema","Colorante","Harina"],"respuestaCorrecta":1},
+              {"enunciado":"¿Reposo de la ganache?","opciones":["1 h","12 h","5 min","Nada"],"respuestaCorrecta":3}]}
+            """;
+
+    private List<PreguntaEditorResponse> preguntasGuardadas() {
+        return List.of(
+                new PreguntaEditorResponse(20L, 1, "¿Temperatura de templado?", List.of("31 °C", "45 °C", "20 °C", "60 °C"), 0),
+                new PreguntaEditorResponse(21L, 2, "¿Qué es Decor Up?", List.of("Glaseado", "Crema", "Colorante", "Harina"), 1),
+                new PreguntaEditorResponse(22L, 3, "¿Reposo de la ganache?", List.of("1 h", "12 h", "5 min", "Nada"), 3));
+    }
+
+    @Test
+    void verPreguntasComoAutorDevuelve200ConLaCorrecta() throws Exception {
+        when(service.preguntasParaEditar(1L, 2L)).thenReturn(preguntasGuardadas());
+
+        mockMvc.perform(get("/api/cursos/1/preguntas").header(USUARIO, "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[2].respuestaCorrecta").value(3))
+                .andExpect(jsonPath("$[0].opciones[0]").value("31 °C"));
+    }
+
+    @Test
+    void verPreguntasSinCabeceraDevuelve401() throws Exception {
+        mockMvc.perform(get("/api/cursos/1/preguntas"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void verPreguntasAjenasDevuelve403() throws Exception {
+        when(service.preguntasParaEditar(1L, 3L))
+                .thenThrow(new AccesoDenegadoException("Solo el autor o un administrador puede editar este curso"));
+
+        mockMvc.perform(get("/api/cursos/1/preguntas").header(USUARIO, "3"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void guardarPreguntasDevuelve200() throws Exception {
+        when(service.reemplazarPreguntas(eq(1L), any(PreguntasRequest.class), eq(2L))).thenReturn(preguntasGuardadas());
+
+        mockMvc.perform(put("/api/cursos/1/preguntas").header(USUARIO, "2")
+                        .contentType(MediaType.APPLICATION_JSON).content(PREGUNTAS_VALIDAS))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].numero").value(1))
+                .andExpect(jsonPath("$[1].respuestaCorrecta").value(1));
+    }
+
+    @Test
+    void guardarPreguntasNoAutorDevuelve403() throws Exception {
+        when(service.reemplazarPreguntas(eq(1L), any(PreguntasRequest.class), eq(5L)))
+                .thenThrow(new AccesoDenegadoException("Solo el autor o un administrador puede editar este curso"));
+
+        mockMvc.perform(put("/api/cursos/1/preguntas").header(USUARIO, "5")
+                        .contentType(MediaType.APPLICATION_JSON).content(PREGUNTAS_VALIDAS))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.mensaje").value("Solo el autor o un administrador puede editar este curso"));
+    }
+
+    @Test
+    void guardarPreguntasSinCabeceraDevuelve401() throws Exception {
+        mockMvc.perform(put("/api/cursos/1/preguntas")
+                        .contentType(MediaType.APPLICATION_JSON).content(PREGUNTAS_VALIDAS))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void guardarMenosDeTresPreguntasDevuelve400() throws Exception {
+        String dos = """
+                {"preguntas":[
+                  {"enunciado":"¿Uno?","opciones":["a","b","c","d"],"respuestaCorrecta":0},
+                  {"enunciado":"¿Dos?","opciones":["a","b","c","d"],"respuestaCorrecta":0}]}
+                """;
+        mockMvc.perform(put("/api/cursos/1/preguntas").header(USUARIO, "2")
+                        .contentType(MediaType.APPLICATION_JSON).content(dos))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.preguntas").value("El quiz debe tener entre 3 y 20 preguntas"));
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void guardarPreguntasInvalidasDevuelve400ConCadaError() throws Exception {
+        String invalidas = """
+                {"preguntas":[
+                  {"enunciado":"  ","opciones":["a","b","c","d"],"respuestaCorrecta":0},
+                  {"enunciado":"¿Tres opciones?","opciones":["a","b","c"],"respuestaCorrecta":0},
+                  {"enunciado":"¿Vacía?","opciones":["a","","c","d"],"respuestaCorrecta":0},
+                  {"enunciado":"¿Sin correcta?","opciones":["a","b","c","d"]},
+                  {"enunciado":"¿Fuera de rango?","opciones":["a","b","c","d"],"respuestaCorrecta":4},
+                  {"enunciado":"¿Salto?","opciones":["a\\nb","b","c","d"],"respuestaCorrecta":1}]}
+                """;
+        mockMvc.perform(put("/api/cursos/1/preguntas").header(USUARIO, "2")
+                        .contentType(MediaType.APPLICATION_JSON).content(invalidas))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores['preguntas[0].enunciado']").value("Escribe el enunciado de la pregunta"))
+                .andExpect(jsonPath("$.errores['preguntas[1].opciones']").value("La pregunta debe tener 4 opciones"))
+                .andExpect(jsonPath("$.errores['preguntas[2].opciones[1]']").value("Ninguna opción puede quedar vacía"))
+                .andExpect(jsonPath("$.errores['preguntas[3].respuestaCorrecta']").value("Marca la respuesta correcta"))
+                .andExpect(jsonPath("$.errores['preguntas[4].respuestaCorrecta']").value("La respuesta correcta debe ser una de las 4 opciones"))
+                .andExpect(jsonPath("$.errores['preguntas[5].opciones[0]']").value("Una opción no puede tener saltos de línea"));
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void guardarPreguntasConOpcionesRepetidasDevuelve400() throws Exception {
+        when(service.reemplazarPreguntas(eq(1L), any(PreguntasRequest.class), eq(2L)))
+                .thenThrow(new ValidacionException("La pregunta 2 tiene opciones repetidas"));
+
+        mockMvc.perform(put("/api/cursos/1/preguntas").header(USUARIO, "2")
+                        .contentType(MediaType.APPLICATION_JSON).content(PREGUNTAS_VALIDAS))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje").value("La pregunta 2 tiene opciones repetidas"));
     }
 }

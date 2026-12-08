@@ -3,6 +3,7 @@ package com.example.appmastermartini_grupo9.viewmodel
 import com.example.appmastermartini_grupo9.MainDispatcherRule
 import com.example.appmastermartini_grupo9.model.CursoGastronomico
 import com.example.appmastermartini_grupo9.model.EspecialidadCurso
+import com.example.appmastermartini_grupo9.model.Certificado
 import com.example.appmastermartini_grupo9.model.InscripcionCurso
 import com.example.appmastermartini_grupo9.model.LeccionCurso
 import com.example.appmastermartini_grupo9.model.Rol
@@ -229,6 +230,41 @@ class CursosViewModelTest {
         assertEquals("¡Felicitaciones! Terminaste el curso.", estado().mensaje)
         assertTrue(estado().inscripciones.getValue(1).terminada)
         assertTrue(estado().cursos.first { it.id == 1 }.lecciones.all { it.completada })
+    }
+
+    @Test
+    fun `curso sin quiz - la ultima leccion manda el nombre y muestra la felicitacion con el certificado`() {
+        val certificado = Certificado("MM-ABCD-EFGH", 7, "Valentina Soto", 1, "Bombonería de Autor", "Chef", 3, "2026-12-07T10:00:00")
+        coEvery { repository.obtenerInscripciones(7) } returns
+            Result.success(listOf(InscripcionCurso(id = 5, cursoId = 1, leccionesCompletadas = setOf(101))))
+        coEvery { repository.completarLeccion(5, 102, "Valentina Soto") } returns Result.success(
+            InscripcionCurso(id = 5, cursoId = 1, leccionesCompletadas = setOf(101, 102), terminada = true)
+        )
+        viewModel.establecerUsuario(7)
+        viewModel.establecerNombre("Valentina Soto")
+        coEvery { repository.obtenerCertificados(7) } returns Result.success(listOf(certificado))
+
+        viewModel.completarLeccion(cursoId = 1, leccionId = 102)
+
+        coVerify { repository.completarLeccion(5, 102, "Valentina Soto") }
+        assertEquals(certificado, estado().certificadoNuevo)
+        assertEquals(listOf(certificado), estado().certificados)
+        assertEquals("¡Felicitaciones! Terminaste el curso.", estado().mensaje)
+    }
+
+    @Test
+    fun `curso con quiz - la ultima leccion no muestra felicitacion`() {
+        coEvery { repository.obtenerInscripciones(7) } returns
+            Result.success(listOf(InscripcionCurso(id = 5, cursoId = 1, leccionesCompletadas = setOf(101))))
+        coEvery { repository.completarLeccion(5, 102) } returns Result.success(
+            InscripcionCurso(id = 5, cursoId = 1, leccionesCompletadas = setOf(101, 102), quizDisponible = true)
+        )
+        viewModel.establecerUsuario(7)
+
+        viewModel.completarLeccion(cursoId = 1, leccionId = 102)
+
+        assertNull(estado().certificadoNuevo)
+        assertEquals(CursosViewModel.MENSAJE_QUIZ_DISPONIBLE, estado().mensaje)
     }
 
     @Test

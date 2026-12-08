@@ -1,5 +1,8 @@
 package com.example.appmastermartini_grupo9.repository
 
+import com.example.appmastermartini_grupo9.data.remote.dto.PreguntasRequest
+import com.example.appmastermartini_grupo9.data.remote.dto.PreguntaRequest
+import com.example.appmastermartini_grupo9.data.remote.dto.PreguntaEditorDto
 import com.example.appmastermartini_grupo9.R
 import com.example.appmastermartini_grupo9.TestData
 import com.example.appmastermartini_grupo9.data.remote.CursoApiService
@@ -378,5 +381,34 @@ class CursoRepositoryRemotoTest {
         assertEquals("/media/p.jpg", repository.subirArchivo(archivo, 1).getOrThrow())
         assertTrue(parte.captured.headers?.get("Content-Disposition").orEmpty().contains("name=\"archivo\""))
         assertEquals("image/jpeg", parte.captured.body.contentType().toString())
+    }
+
+    // ---- Quiz (M25) ----
+
+    @Test
+    fun `obtenerPreguntas manda la cabecera y trae la respuesta correcta`() = runTest {
+        val preguntas = listOf(PreguntaEditorDto(31, 1, "¿Uno?", listOf("a", "b", "c", "d"), 2))
+        coEvery { api.preguntas(8, 1) } returns Response.success(preguntas)
+
+        assertEquals(preguntas, repository.obtenerPreguntas(8, 1).getOrThrow())
+    }
+
+    @Test
+    fun `guardarPreguntas con 403 devuelve el mensaje del servidor`() = runTest {
+        val request = PreguntasRequest(List(3) { PreguntaRequest("¿$it?", listOf("a", "b", "c", "d"), 0) })
+        coEvery { api.reemplazarPreguntas(8, request, 5) } returns
+            TestData.errorHttp(403, """{"status":403,"mensaje":"Solo el autor o un administrador puede editar este curso"}""")
+
+        val resultado = repository.guardarPreguntas(8, request, 5)
+
+        assertEquals("Solo el autor o un administrador puede editar este curso", resultado.exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun `completarLeccion manda el nombre para el certificado`() = runTest {
+        coEvery { api.completarLeccion(5, 102, "Valentina Soto") } returns
+            Response.success(TestData.inscripcionDto(5, cursoId = 1, completadas = listOf(101, 102), terminada = true))
+
+        assertTrue(repository.completarLeccion(5, 102, "Valentina Soto").getOrThrow().terminada)
     }
 }

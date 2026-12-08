@@ -28,7 +28,7 @@ Una tarea por sesión de agente. Una tarea puede empezar cuando todas sus depend
 | [x] | [M22 — ms-recetas con foto, video y las recetas de la app](M22-recetas-backend-multimedia.md) | IE3.1.2 | M16, M20 |
 | [x] | [M23 — Una sola sección de recetas en la app](M23-recetas-unificadas-app.md) | IE3.1.1 | M18, M21, M22 |
 | [x] | [M24 — Crear y editar cursos desde la app](M24-crear-cursos-app.md) | IE3.1.1 | M17, M20, M21 |
-| [ ] | [M25 — Editor del quiz](M25-editor-quiz.md) | IE3.1.1 | M24 |
+| [x] | [M25 — Editor del quiz](M25-editor-quiz.md) | IE3.1.1 | M24 |
 | [ ] | [M26 — Cierre para la entrega](M26-cierre-entrega.md) | Entrega | M16–M25 |
 
 Sin dependencias (se pueden hacer en paralelo, en ramas distintas): M01, M02, M03, M04, M07, M10, M15.

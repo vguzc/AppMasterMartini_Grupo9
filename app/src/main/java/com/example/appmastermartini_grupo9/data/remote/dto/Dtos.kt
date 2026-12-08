@@ -186,6 +186,27 @@ data class PreguntaDto(
     val opciones: List<String> = emptyList()
 )
 
+/** Pregunta con su respuesta correcta (M25): solo la reciben el autor del curso o un ADMIN. */
+data class PreguntaEditorDto(
+    val id: Long? = null,
+    val numero: Int,
+    val enunciado: String,
+    val opciones: List<String> = emptyList(),
+    val respuestaCorrecta: Int
+)
+
+/** Una pregunta de `PUT /api/cursos/{id}/preguntas`: 4 opciones y el índice (0–3) de la correcta. */
+data class PreguntaRequest(
+    val enunciado: String,
+    val opciones: List<String>,
+    val respuestaCorrecta: Int
+)
+
+/** Cuerpo de `PUT /api/cursos/{id}/preguntas` (M25): reemplaza todo el quiz, en este orden (3 a 20 preguntas). */
+data class PreguntasRequest(
+    val preguntas: List<PreguntaRequest>
+)
+
 data class LeccionDto(
     val id: Long,
     val numero: Int,

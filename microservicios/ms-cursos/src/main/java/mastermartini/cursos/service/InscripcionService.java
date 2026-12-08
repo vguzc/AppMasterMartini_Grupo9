@@ -47,7 +47,8 @@ public class InscripcionService {
                 .map(InscripcionResponse::desde).toList();
     }
 
-    public InscripcionResponse completarLeccion(Long inscripcionId, Long leccionId) {
+    /** [usuarioNombre] va al certificado si con esta lección termina un curso sin quiz (M25); null = nombre por defecto. */
+    public InscripcionResponse completarLeccion(Long inscripcionId, Long leccionId, String usuarioNombre) {
         Inscripcion inscripcion = buscar(inscripcionId);
         List<Leccion> lecciones = inscripcion.getCurso().getLecciones();
         boolean perteneceAlCurso = lecciones.stream().anyMatch(l -> l.getId().equals(leccionId));
@@ -58,7 +59,7 @@ public class InscripcionService {
         inscripcion.getLeccionesCompletadas().add(leccionId);
         actualizarTermino(inscripcion);
         Inscripcion guardada = repo.save(inscripcion);
-        certificadoSiTermino(guardada, null);
+        certificadoSiTermino(guardada, usuarioNombre);
         return InscripcionResponse.desde(guardada);
     }
 
@@ -95,8 +96,14 @@ public class InscripcionService {
                 .allMatch(l -> inscripcion.getLeccionesCompletadas().contains(l.getId()));
     }
 
+    /**
+     * Regla de término (M13 + M25): todas las lecciones completadas y, si el curso tiene quiz, el quiz aprobado.
+     * Un curso sin preguntas termina solo con las lecciones. Una inscripción terminada no vuelve atrás
+     * aunque después cambien las preguntas.
+     */
     private void actualizarTermino(Inscripcion inscripcion) {
-        if (inscripcion.getFechaTermino() == null && inscripcion.isQuizAprobado() && todasCompletadas(inscripcion)) {
+        boolean quizCumplido = inscripcion.isQuizAprobado() || inscripcion.getCurso().getPreguntas().isEmpty();
+        if (inscripcion.getFechaTermino() == null && quizCumplido && todasCompletadas(inscripcion)) {
             inscripcion.setFechaTermino(ahora());
         }
     }

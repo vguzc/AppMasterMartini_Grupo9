@@ -32,6 +32,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.VideoLibrary
@@ -45,6 +47,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -59,6 +62,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -66,8 +71,12 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.appmastermartini_grupo9.model.BorradorLeccion
 import com.example.appmastermartini_grupo9.model.BorradorModulo
+import com.example.appmastermartini_grupo9.model.BorradorPregunta
 import com.example.appmastermartini_grupo9.model.EspecialidadCurso
 import com.example.appmastermartini_grupo9.model.NIVELES_CURSO
+import com.example.appmastermartini_grupo9.model.OPCIONES_POR_PREGUNTA
+import com.example.appmastermartini_grupo9.model.ValidadorPreguntas
+import com.example.appmastermartini_grupo9.model.ValidadorQuiz
 import com.example.appmastermartini_grupo9.repository.MediaCurso
 import com.example.appmastermartini_grupo9.ui.components.MartiniTopHeader
 import com.example.appmastermartini_grupo9.ui.components.PortadaCurso
@@ -164,7 +173,7 @@ fun EditorCursoScreen(
                 }
                 else -> {
                     Text(
-                        "Tu curso aparecerá en el catálogo para todos. El quiz final se podrá agregar más adelante.",
+                        "Tu curso aparecerá en el catálogo para todos. El quiz final (opcional) va al final del formulario.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -261,6 +270,42 @@ fun EditorCursoScreen(
                         Icon(Icons.Default.Add, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
                         Text("Agregar módulo")
+                    }
+
+                    Seccion("Quiz final")
+                    Text(
+                        if (borrador.preguntas.isEmpty()) {
+                            "Opcional. Sin quiz, el curso termina (y entrega el certificado) al completar todas las lecciones. " +
+                                "Con quiz: ${ValidadorPreguntas.MINIMO} a ${ValidadorPreguntas.MAXIMO} preguntas de " +
+                                "$OPCIONES_POR_PREGUNTA opciones; se aprueba con ${ValidadorQuiz.PORCENTAJE_APROBACION}%."
+                        } else {
+                            "${ValidadorPreguntas.MINIMO} a ${ValidadorPreguntas.MAXIMO} preguntas de $OPCIONES_POR_PREGUNTA opciones. " +
+                                "Marca la correcta con el círculo. Se aprueba con ${ValidadorQuiz.PORCENTAJE_APROBACION}%. " +
+                                "Cambiar el quiz no borra el progreso ni los certificados ya entregados."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    borrador.preguntas.forEachIndexed { i, pregunta ->
+                        TarjetaPregunta(
+                            numero = i + 1,
+                            pregunta = pregunta,
+                            esPrimera = i == 0,
+                            esUltima = i == borrador.preguntas.lastIndex,
+                            habilitado = !guardando,
+                            editorViewModel = editorViewModel
+                        )
+                    }
+                    if (borrador.preguntas.size < ValidadorPreguntas.MAXIMO) {
+                        OutlinedButton(
+                            onClick = { editorViewModel.agregarPregunta() },
+                            enabled = !guardando,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (borrador.preguntas.isEmpty()) "Agregar quiz" else "Agregar pregunta")
+                        }
                     }
 
                     estado.error?.let {
@@ -386,6 +431,61 @@ private fun TarjetaLeccion(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TarjetaPregunta(
+    numero: Int,
+    pregunta: BorradorPregunta,
+    esPrimera: Boolean,
+    esUltima: Boolean,
+    habilitado: Boolean,
+    editorViewModel: EditorCursoViewModel
+) {
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Pregunta $numero",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = { editorViewModel.moverPregunta(pregunta.clave, -1) }, enabled = habilitado && !esPrimera) {
+                    Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Subir pregunta $numero")
+                }
+                IconButton(onClick = { editorViewModel.moverPregunta(pregunta.clave, 1) }, enabled = habilitado && !esUltima) {
+                    Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Bajar pregunta $numero")
+                }
+                IconButton(onClick = { editorViewModel.quitarPregunta(pregunta.clave) }, enabled = habilitado) {
+                    Icon(Icons.Default.Delete, contentDescription = "Quitar pregunta $numero")
+                }
+            }
+            Campo("Enunciado", pregunta.enunciado, lineas = 2) { editorViewModel.enunciadoPregunta(pregunta.clave, it) }
+            pregunta.opciones.forEachIndexed { i, opcion ->
+                val letra = ('A' + i).toString()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(
+                        selected = pregunta.correcta == i,
+                        onClick = { editorViewModel.marcarCorrecta(pregunta.clave, i) },
+                        enabled = habilitado,
+                        modifier = Modifier.semantics { contentDescription = "Marcar opción $letra como correcta" }
+                    )
+                    Campo("Opción $letra", opcion, modifier = Modifier.weight(1f)) {
+                        editorViewModel.opcionPregunta(pregunta.clave, i, it)
+                    }
+                }
+            }
+            Text(
+                pregunta.correcta?.let { "Correcta: opción ${'A' + it}" } ?: "Marca la opción correcta",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (pregunta.correcta == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+            )
         }
     }
 }

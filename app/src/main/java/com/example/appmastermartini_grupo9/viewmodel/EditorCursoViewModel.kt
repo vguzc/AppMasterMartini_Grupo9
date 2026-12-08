@@ -8,13 +8,17 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.appmastermartini_grupo9.data.remote.dto.CursoDto
+import com.example.appmastermartini_grupo9.data.remote.dto.PreguntasRequest
 import com.example.appmastermartini_grupo9.model.BorradorCurso
 import com.example.appmastermartini_grupo9.model.BorradorLeccion
 import com.example.appmastermartini_grupo9.model.BorradorModulo
+import com.example.appmastermartini_grupo9.model.BorradorPregunta
 import com.example.appmastermartini_grupo9.model.CursoGastronomico
 import com.example.appmastermartini_grupo9.model.EspecialidadCurso
 import com.example.appmastermartini_grupo9.model.Rol
 import com.example.appmastermartini_grupo9.model.ValidadorCurso
+import com.example.appmastermartini_grupo9.model.ValidadorPreguntas
+import com.example.appmastermartini_grupo9.model.aBorradores
 import com.example.appmastermartini_grupo9.model.aRequest
 import com.example.appmastermartini_grupo9.repository.CursoRepository
 import com.example.appmastermartini_grupo9.repository.CursoRepositoryRemoto
@@ -72,6 +76,9 @@ class EditorCursoViewModel(
     /** El curso como está en el servidor al editar (conserva lo que el formulario no muestra). */
     private var cursoBase: CursoDto? = null
 
+    /** El quiz como está en el servidor al editar: si no cambió, no se vuelve a mandar. */
+    private var preguntasBase: PreguntasRequest? = null
+
     private var ultimaClave = 0L
     private fun nuevaClave(): Long = ++ultimaClave
 
@@ -87,6 +94,7 @@ class EditorCursoViewModel(
         val actual = _uiState.value.borrador
         if (actual.esEdicion || actual.modulos.isEmpty()) {
             cursoBase = null
+            preguntasBase = null
             _uiState.update { it.copy(borrador = borradorNuevo(), error = null, errorCarga = null, cargando = false) }
         } else {
             _uiState.update { it.copy(error = null, errorCarga = null) }
@@ -99,19 +107,25 @@ class EditorCursoViewModel(
             _uiState.update { it.copy(errorCarga = MENSAJE_SIN_PERMISO_CURSO) }
             return
         }
+        val usuarioId = _uiState.value.usuarioId!!
         cursoBase = null
+        preguntasBase = null
         _uiState.update { it.copy(cargando = true, errorCarga = null, error = null, borrador = BorradorCurso(idEdicion = cursoId)) }
         viewModelScope.launch {
-            repository.obtenerCurso(cursoId)
-                .onSuccess { dto ->
-                    if (!_uiState.value.puedeEditar(dto.autorId)) {
-                        _uiState.update { it.copy(cargando = false, errorCarga = MENSAJE_SIN_PERMISO_CURSO) }
-                        return@onSuccess
-                    }
-                    cursoBase = dto
-                    _uiState.update { it.copy(cargando = false, borrador = dto.aBorrador(::nuevaClave)) }
-                }
-                .onFailure { e -> _uiState.update { it.copy(cargando = false, errorCarga = e.message) } }
+            val dto = repository.obtenerCurso(cursoId)
+                .getOrElse { e -> return@launch _uiState.update { it.copy(cargando = false, errorCarga = e.message) } }
+            if (!_uiState.value.puedeEditar(dto.autorId)) {
+                _uiState.update { it.copy(cargando = false, errorCarga = MENSAJE_SIN_PERMISO_CURSO) }
+                return@launch
+            }
+            // El quiz con las respuestas correctas solo lo entrega el endpoint del editor (M25).
+            val preguntas = repository.obtenerPreguntas(cursoId, usuarioId)
+                .getOrElse { e -> return@launch _uiState.update { it.copy(cargando = false, errorCarga = e.message) } }
+                .aBorradores(::nuevaClave)
+            cursoBase = dto
+            preguntasBase = preguntas.takeIf { it.isNotEmpty() }?.aRequest()
+            val borrador = dto.aBorrador(::nuevaClave).copy(preguntas = preguntas, teniaQuiz = preguntas.isNotEmpty())
+            _uiState.update { it.copy(cargando = false, borrador = borrador) }
         }
     }
 
@@ -123,6 +137,7 @@ class EditorCursoViewModel(
 
     fun descartar() {
         cursoBase = null
+        preguntasBase = null
         _uiState.update { it.copy(borrador = borradorNuevo(), error = null, errorCarga = null, cargando = false) }
     }
 
@@ -168,6 +183,37 @@ class EditorCursoViewModel(
 
     fun quitarVideoLeccion(clave: Long) = actualizarLeccion(clave) { it.copy(videoUri = null, videoActual = null) }
 
+    // ---- Quiz (M25) ----
+
+    fun agregarPregunta() = actualizar { b -> b.copy(preguntas = b.preguntas + BorradorPregunta(nuevaClave())) }
+
+    fun quitarPregunta(clave: Long) = actualizar { b -> b.copy(preguntas = b.preguntas.filterNot { it.clave == clave }) }
+
+    /** Mueve la pregunta [desplazamiento] lugares (-1 = subir, +1 = bajar); en los bordes no hace nada. */
+    fun moverPregunta(clave: Long, desplazamiento: Int) = actualizar { b ->
+        val desde = b.preguntas.indexOfFirst { it.clave == clave }
+        val hasta = desde + desplazamiento
+        if (desde < 0 || hasta !in b.preguntas.indices) return@actualizar b
+        val lista = b.preguntas.toMutableList()
+        lista.add(hasta, lista.removeAt(desde))
+        b.copy(preguntas = lista)
+    }
+
+    fun enunciadoPregunta(clave: Long, texto: String) = cambiarPregunta(clave) { it.copy(enunciado = texto) }
+
+    fun opcionPregunta(clave: Long, indice: Int, texto: String) = cambiarPregunta(clave) { p ->
+        if (indice !in p.opciones.indices) p
+        else p.copy(opciones = p.opciones.mapIndexed { i, o -> if (i == indice) texto else o })
+    }
+
+    fun marcarCorrecta(clave: Long, indice: Int) = cambiarPregunta(clave) { p ->
+        if (indice in p.opciones.indices) p.copy(correcta = indice) else p
+    }
+
+    private fun cambiarPregunta(clave: Long, transform: (BorradorPregunta) -> BorradorPregunta) = actualizar { b ->
+        b.copy(preguntas = b.preguntas.map { if (it.clave == clave) transform(it) else it })
+    }
+
     private fun cambiarModulo(clave: Long, transform: (BorradorModulo) -> BorradorModulo) = actualizar { b ->
         b.copy(modulos = b.modulos.map { if (it.clave == clave) transform(it) else it })
     }
@@ -191,7 +237,7 @@ class EditorCursoViewModel(
             _uiState.update { it.copy(error = texto) }
             return
         }
-        ValidadorCurso.validar(borrador)?.let { error ->
+        (ValidadorCurso.validar(borrador) ?: ValidadorPreguntas.validar(borrador.preguntas, borrador.teniaQuiz))?.let { error ->
             _uiState.update { it.copy(error = error) }
             return
         }
@@ -214,20 +260,52 @@ class EditorCursoViewModel(
             } else {
                 repository.crearCurso(request, usuarioId)
             }
-            resultado
-                .onSuccess { guardado ->
-                    cursoBase = null
-                    _uiState.update {
-                        it.copy(
-                            guardando = null,
-                            borrador = borradorNuevo(),
-                            cursoGuardadoId = guardado.id,
-                            guardadoFueEdicion = borrador.esEdicion
-                        )
-                    }
-                }
-                .onFailure { fallar(it) }
+            val guardado = resultado.getOrElse { return@launch fallar(it) }
+
+            val quiz = borrador.preguntas.takeIf { it.isNotEmpty() }?.aRequest()
+            if (quiz != null && quiz != preguntasBase) {
+                _uiState.update { it.copy(guardando = "Guardando quiz…") }
+                repository.guardarPreguntas(guardado.id, quiz, usuarioId)
+                    .onFailure { e -> return@launch quizNoGuardado(guardado.id, borrador, e) }
+            }
+            cursoBase = null
+            preguntasBase = null
+            _uiState.update {
+                it.copy(
+                    guardando = null,
+                    borrador = borradorNuevo(),
+                    cursoGuardadoId = guardado.id,
+                    guardadoFueEdicion = borrador.esEdicion
+                )
+            }
         }
+    }
+
+    /**
+     * El curso quedó guardado pero el quiz no. Se reabre el curso guardado en modo edición, con las preguntas
+     * escritas, para reintentar sin duplicar el curso; si ni eso se puede, se cierra como guardado con el aviso.
+     */
+    private suspend fun quizNoGuardado(cursoId: Int, borrador: BorradorCurso, error: Throwable) {
+        val aviso = "El curso se guardó, pero el quiz no: ${error.message ?: "error inesperado"}"
+        repository.obtenerCurso(cursoId)
+            .onSuccess { dto ->
+                cursoBase = dto
+                val reabierto = dto.aBorrador(::nuevaClave).copy(preguntas = borrador.preguntas, teniaQuiz = borrador.teniaQuiz)
+                _uiState.update { it.copy(guardando = null, borrador = reabierto, error = aviso) }
+            }
+            .onFailure {
+                cursoBase = null
+                preguntasBase = null
+                _uiState.update {
+                    it.copy(
+                        guardando = null,
+                        borrador = borradorNuevo(),
+                        cursoGuardadoId = cursoId,
+                        guardadoFueEdicion = borrador.esEdicion,
+                        mensaje = "$aviso. Edita el curso para agregarlo."
+                    )
+                }
+            }
     }
 
     /** Sube [uri] si se eligió un archivo nuevo; si no, usa el valor que ya tenía el curso. */
