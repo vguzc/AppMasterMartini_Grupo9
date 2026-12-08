@@ -958,7 +958,7 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n  \"titulo\": \"Macarons de chocolate blanco y maracuyá\",\n  \"descripcion\": \"Macarons con ganache de chocolate blanco y maracuyá.\",\n  \"categoria\": \"Pastelería\",\n  \"porciones\": 24,\n  \"tiempoMinutos\": 150,\n  \"dificultad\": \"Avanzada\",\n  \"ingredientes\": \"150 g de harina de almendra\\n150 g de azúcar flor\\n110 g de claras\\n200 g de chocolate blanco Ariba\",\n  \"pasos\": \"Tamizar la almendra con el azúcar flor.\\nPreparar un merengue italiano.\\nMacaronar y formar las tapas.\\nHornear a 150 °C por 14 minutos.\",\n  \"productoMartini\": \"Ariba\"\n}",
+                            "raw": "{\n  \"titulo\": \"Macarons de chocolate blanco y maracuyá\",\n  \"descripcion\": \"Macarons con ganache de chocolate blanco y maracuyá.\",\n  \"categoria\": \"Pastelería\",\n  \"porciones\": 24,\n  \"tiempoMinutos\": 150,\n  \"dificultad\": \"Avanzada\",\n  \"ingredientes\": \"150 g de harina de almendra\\n150 g de azúcar flor\\n110 g de claras\\n200 g de chocolate blanco Ariba\",\n  \"pasos\": \"Tamizar la almendra con el azúcar flor.\\nPreparar un merengue italiano.\\nMacaronar y formar las tapas.\\nHornear a 150 °C por 14 minutos.\",\n  \"productos\": [\"ariba-choc\"],\n  \"imagen\": \"receta_pasteleria\",\n  \"video\": null\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -1008,7 +1008,7 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n  \"titulo\": \"Tarta de chocolate amargo y avellana\",\n  \"descripcion\": \"Macarons con ganache de chocolate blanco y maracuyá.\",\n  \"categoria\": \"Pastelería\",\n  \"porciones\": 24,\n  \"tiempoMinutos\": 150,\n  \"dificultad\": \"Avanzada\",\n  \"ingredientes\": \"150 g de harina de almendra\\n150 g de azúcar flor\\n110 g de claras\\n200 g de chocolate blanco Ariba\",\n  \"pasos\": \"Tamizar la almendra con el azúcar flor.\\nPreparar un merengue italiano.\\nMacaronar y formar las tapas.\\nHornear a 150 °C por 14 minutos.\",\n  \"productoMartini\": \"Caravella\"\n}",
+                            "raw": "{\n  \"titulo\": \"Tarta de chocolate amargo y avellana\",\n  \"descripcion\": \"Macarons con ganache de chocolate blanco y maracuyá.\",\n  \"categoria\": \"Pastelería\",\n  \"porciones\": 24,\n  \"tiempoMinutos\": 150,\n  \"dificultad\": \"Avanzada\",\n  \"ingredientes\": \"150 g de harina de almendra\\n150 g de azúcar flor\\n110 g de claras\\n200 g de chocolate blanco Ariba\",\n  \"pasos\": \"Tamizar la almendra con el azúcar flor.\\nPreparar un merengue italiano.\\nMacaronar y formar las tapas.\\nHornear a 150 °C por 14 minutos.\",\n  \"productos\": [\"caravella-cream\", \"ariba-choc\"],\n  \"imagen\": \"receta_cioccolato\",\n  \"video\": \"video_don_saco_roto_1\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -1040,7 +1040,7 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n  \"titulo\": \"Macarons de chocolate blanco y maracuyá\",\n  \"descripcion\": \"Macarons con ganache de chocolate blanco y maracuyá.\",\n  \"categoria\": \"Pastelería\",\n  \"porciones\": 24,\n  \"tiempoMinutos\": 150,\n  \"dificultad\": \"Avanzada\",\n  \"ingredientes\": \"150 g de harina de almendra\\n150 g de azúcar flor\\n110 g de claras\\n200 g de chocolate blanco Ariba\",\n  \"pasos\": \"Tamizar la almendra con el azúcar flor.\\nPreparar un merengue italiano.\\nMacaronar y formar las tapas.\\nHornear a 150 °C por 14 minutos.\",\n  \"productoMartini\": \"Ariba\"\n}",
+                            "raw": "{\n  \"titulo\": \"Macarons de chocolate blanco y maracuyá\",\n  \"descripcion\": \"Macarons con ganache de chocolate blanco y maracuyá.\",\n  \"categoria\": \"Pastelería\",\n  \"porciones\": 24,\n  \"tiempoMinutos\": 150,\n  \"dificultad\": \"Avanzada\",\n  \"ingredientes\": \"150 g de harina de almendra\\n150 g de azúcar flor\\n110 g de claras\\n200 g de chocolate blanco Ariba\",\n  \"pasos\": \"Tamizar la almendra con el azúcar flor.\\nPreparar un merengue italiano.\\nMacaronar y formar las tapas.\\nHornear a 150 °C por 14 minutos.\",\n  \"productos\": [\"ariba-choc\"],\n  \"imagen\": \"receta_pasteleria\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -1075,7 +1075,7 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n  \"titulo\": \"Macarons de chocolate blanco y maracuyá\",\n  \"descripcion\": \"Macarons con ganache de chocolate blanco y maracuyá.\",\n  \"categoria\": \"Pastelería\",\n  \"porciones\": 24,\n  \"tiempoMinutos\": 150,\n  \"dificultad\": \"Avanzada\",\n  \"ingredientes\": \"150 g de harina de almendra\\n150 g de azúcar flor\\n110 g de claras\\n200 g de chocolate blanco Ariba\",\n  \"pasos\": \"Tamizar la almendra con el azúcar flor.\\nPreparar un merengue italiano.\\nMacaronar y formar las tapas.\\nHornear a 150 °C por 14 minutos.\",\n  \"productoMartini\": \"Ariba\"\n}",
+                            "raw": "{\n  \"titulo\": \"Macarons de chocolate blanco y maracuyá\",\n  \"descripcion\": \"Macarons con ganache de chocolate blanco y maracuyá.\",\n  \"categoria\": \"Pastelería\",\n  \"porciones\": 24,\n  \"tiempoMinutos\": 150,\n  \"dificultad\": \"Avanzada\",\n  \"ingredientes\": \"150 g de harina de almendra\\n150 g de azúcar flor\\n110 g de claras\\n200 g de chocolate blanco Ariba\",\n  \"pasos\": \"Tamizar la almendra con el azúcar flor.\\nPreparar un merengue italiano.\\nMacaronar y formar las tapas.\\nHornear a 150 °C por 14 minutos.\",\n  \"productos\": [\"ariba-choc\"],\n  \"imagen\": \"receta_pasteleria\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -1120,6 +1120,41 @@
                     }
                 },
                 {
+                    "name": "Crear receta con foto, video o productos inválidos (400)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "X-Usuario-Id",
+                                "value": "{{clienteId}}"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{baseRecetas}}/api/recetas",
+                            "host": [
+                                "{{baseRecetas}}"
+                            ],
+                            "path": [
+                                "api",
+                                "recetas"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"titulo\": \"Brownie con nueces\",\n  \"categoria\": \"Pastelería\",\n  \"ingredientes\": \"Chocolate\\nNueces\",\n  \"pasos\": \"Mezclar\\nHornear\",\n  \"productos\": [\n    \"Ariba Chocolate\"\n  ],\n  \"imagen\": \"https://otro.sitio/foto.jpg\",\n  \"video\": \"/media/clip.jpg\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
                     "name": "Actualizar receta propia (200)",
                     "request": {
                         "method": "PUT",
@@ -1146,7 +1181,7 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n  \"titulo\": \"Macarons de chocolate blanco y frambuesa\",\n  \"descripcion\": \"Macarons con ganache de chocolate blanco y maracuyá.\",\n  \"categoria\": \"Pastelería\",\n  \"porciones\": 24,\n  \"tiempoMinutos\": 150,\n  \"dificultad\": \"Avanzada\",\n  \"ingredientes\": \"150 g de harina de almendra\\n150 g de azúcar flor\\n110 g de claras\\n200 g de chocolate blanco Ariba\",\n  \"pasos\": \"Tamizar la almendra con el azúcar flor.\\nPreparar un merengue italiano.\\nMacaronar y formar las tapas.\\nHornear a 150 °C por 14 minutos.\",\n  \"productoMartini\": \"Ariba\"\n}",
+                            "raw": "{\n  \"titulo\": \"Macarons de chocolate blanco y frambuesa\",\n  \"descripcion\": \"Macarons con ganache de chocolate blanco y maracuyá.\",\n  \"categoria\": \"Pastelería\",\n  \"porciones\": 24,\n  \"tiempoMinutos\": 150,\n  \"dificultad\": \"Avanzada\",\n  \"ingredientes\": \"150 g de harina de almendra\\n150 g de azúcar flor\\n110 g de claras\\n200 g de chocolate blanco Ariba\",\n  \"pasos\": \"Tamizar la almendra con el azúcar flor.\\nPreparar un merengue italiano.\\nMacaronar y formar las tapas.\\nHornear a 150 °C por 14 minutos.\",\n  \"productos\": [\"ariba-choc\"],\n  \"imagen\": \"receta_pasteleria\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -1183,7 +1218,7 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n  \"titulo\": \"Macarons de chocolate blanco y frambuesa\",\n  \"descripcion\": \"Macarons con ganache de chocolate blanco y maracuyá.\",\n  \"categoria\": \"Pastelería\",\n  \"porciones\": 24,\n  \"tiempoMinutos\": 150,\n  \"dificultad\": \"Avanzada\",\n  \"ingredientes\": \"150 g de harina de almendra\\n150 g de azúcar flor\\n110 g de claras\\n200 g de chocolate blanco Ariba\",\n  \"pasos\": \"Tamizar la almendra con el azúcar flor.\\nPreparar un merengue italiano.\\nMacaronar y formar las tapas.\\nHornear a 150 °C por 14 minutos.\",\n  \"productoMartini\": \"Ariba\"\n}",
+                            "raw": "{\n  \"titulo\": \"Macarons de chocolate blanco y frambuesa\",\n  \"descripcion\": \"Macarons con ganache de chocolate blanco y maracuyá.\",\n  \"categoria\": \"Pastelería\",\n  \"porciones\": 24,\n  \"tiempoMinutos\": 150,\n  \"dificultad\": \"Avanzada\",\n  \"ingredientes\": \"150 g de harina de almendra\\n150 g de azúcar flor\\n110 g de claras\\n200 g de chocolate blanco Ariba\",\n  \"pasos\": \"Tamizar la almendra con el azúcar flor.\\nPreparar un merengue italiano.\\nMacaronar y formar las tapas.\\nHornear a 150 °C por 14 minutos.\",\n  \"productos\": [\"ariba-choc\"],\n  \"imagen\": \"receta_pasteleria\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"

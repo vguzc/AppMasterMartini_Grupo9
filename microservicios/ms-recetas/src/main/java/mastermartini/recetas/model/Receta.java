@@ -45,8 +45,17 @@ public class Receta {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String pasos;
 
-    @Column(length = 80)
-    private String productoMartini;
+    /** Ids del catálogo de la app separados por coma (ej. "ariba-choc,decor-up"); null si no hay. */
+    @Column(length = 300)
+    private String productos;
+
+    /** Nombre de un recurso del APK (receta_cioccolato) o camino de M20 (/media/<uuid>.jpg). */
+    @Column(length = 200)
+    private String imagen;
+
+    /** Nombre de un recurso del APK (video_don_saco_roto_1) o camino de M20 (/media/<uuid>.mp4). */
+    @Column(length = 200)
+    private String video;
 
     @Column(length = 100)
     private String autorNombre;
@@ -56,6 +65,10 @@ public class Receta {
     /** true si la publicó un CHEF o ADMIN (sello Martini); false si es de la comunidad. */
     @Column(nullable = false)
     private boolean oficial;
+
+    /** La destaca la app arriba del mosaico. Solo se fija en la semilla (no viene en el request). */
+    @Column(nullable = false)
+    private boolean recetaDelDia;
 
     @Column(nullable = false)
     private LocalDateTime fechaCreacion;

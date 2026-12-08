@@ -14,6 +14,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -50,7 +51,8 @@ class RecetaServiceTest {
     private Receta recetaEjemplo() {
         LocalDateTime fecha = LocalDateTime.of(2026, 11, 20, 10, 0);
         return new Receta(1L, "Gelato de pistacho", "Cremoso", "Gelato", 10, 60, "Media",
-                "Leche\nPistacho", "Mezclar\nMantecar", "OraSì", "Ana Pérez", 1L, true, fecha, fecha);
+                "Leche\nPistacho", "Mezclar\nMantecar", "orasi-barista", "receta_gelato", null,
+                "Ana Pérez", 1L, true, false, fecha, fecha);
     }
 
     private RecetaRequest requestEjemplo() {
@@ -58,7 +60,9 @@ class RecetaServiceTest {
                 .titulo("Bombones de frambuesa").categoria("Chocolatería")
                 .porciones(30).tiempoMinutos(120).dificultad("Avanzada")
                 .ingredientes("Chocolate\nFrambuesa").pasos("Templar\nRellenar")
-                .productoMartini("Ariba")
+                .productos(List.of("ariba-choc"))
+                .imagen("/media/1b2c3d.jpg")
+                .video("/media/9f8e7d.mp4")
                 .build();
     }
 
@@ -102,7 +106,10 @@ class RecetaServiceTest {
         RecetaResponse r = service.obtener(1L);
 
         assertThat(r.getId()).isEqualTo(1L);
-        assertThat(r.getProductoMartini()).isEqualTo("OraSì");
+        assertThat(r.getProductos()).containsExactly("orasi-barista");
+        assertThat(r.getImagen()).isEqualTo("receta_gelato");
+        assertThat(r.getVideo()).isNull();
+        assertThat(r.isRecetaDelDia()).isFalse();
     }
 
     @Test
@@ -144,6 +151,24 @@ class RecetaServiceTest {
     }
 
     @Test
+    void editarCambiaFotoYVideoYConservaRecetaDelDia() {
+        Receta delDia = recetaEjemplo();
+        delDia.setRecetaDelDia(true);
+        when(repo.findById(1L)).thenReturn(Optional.of(delDia));
+        when(usuarios.obtener(4L)).thenReturn(ADMIN);
+        guardarDevuelveLoMismo();
+        RecetaRequest req = requestEjemplo();
+        req.setVideo(null);
+
+        RecetaResponse r = service.actualizar(1L, req, 4L);
+
+        assertThat(r.getImagen()).isEqualTo("/media/1b2c3d.jpg");
+        assertThat(r.getVideo()).isNull();
+        assertThat(r.getProductos()).containsExactly("ariba-choc");
+        assertThat(r.isRecetaDelDia()).isTrue();
+    }
+
+    @Test
     void crearComoAdminQuedaOficial() {
         when(usuarios.obtener(4L)).thenReturn(ADMIN);
         guardarDevuelveLoMismo();
@@ -167,6 +192,48 @@ class RecetaServiceTest {
         assertThatThrownBy(() -> service.crear(requestEjemplo(), 3L))
                 .isInstanceOf(ServicioNoDisponibleException.class);
         verify(repo, never()).save(any());
+    }
+
+    @Test
+    void crearGuardaProductosImagenYVideo() {
+        when(usuarios.obtener(3L)).thenReturn(DEMO_CLIENTE);
+        guardarDevuelveLoMismo();
+        RecetaRequest req = requestEjemplo();
+        req.setProductos(List.of("ariba-choc", " decor-up ", "ariba-choc"));
+
+        RecetaResponse r = service.crear(req, 3L);
+
+        ArgumentCaptor<Receta> guardada = ArgumentCaptor.forClass(Receta.class);
+        verify(repo).save(guardada.capture());
+        assertThat(guardada.getValue().getProductos()).isEqualTo("ariba-choc,decor-up");
+        assertThat(guardada.getValue().getImagen()).isEqualTo("/media/1b2c3d.jpg");
+        assertThat(guardada.getValue().getVideo()).isEqualTo("/media/9f8e7d.mp4");
+        assertThat(guardada.getValue().isRecetaDelDia()).isFalse();
+        assertThat(r.getProductos()).containsExactly("ariba-choc", "decor-up");
+        assertThat(r.getImagen()).isEqualTo("/media/1b2c3d.jpg");
+        assertThat(r.getVideo()).isEqualTo("/media/9f8e7d.mp4");
+    }
+
+    @Test
+    void crearSinProductosNiArchivosGuardaNulosYRespondeListaVacia() {
+        when(usuarios.obtener(3L)).thenReturn(DEMO_CLIENTE);
+        guardarDevuelveLoMismo();
+        RecetaRequest req = requestEjemplo();
+        req.setProductos(List.of());
+        req.setImagen(null);
+        req.setVideo(null);
+
+        RecetaResponse r = service.crear(req, 3L);
+
+        assertThat(r.getProductos()).isEmpty();
+        assertThat(r.getImagen()).isNull();
+        assertThat(r.getVideo()).isNull();
+    }
+
+    @Test
+    void unirProductosNuloDevuelveNulo() {
+        assertThat(RecetaService.unirProductos(null)).isNull();
+        assertThat(RecetaService.unirProductos(List.of(" ", ""))).isNull();
     }
 
     // --- Editar ---

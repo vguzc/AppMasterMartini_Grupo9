@@ -49,13 +49,15 @@ class RecetaControllerTest {
             {"titulo":"Gelato de pistacho","descripcion":"Cremoso","categoria":"Gelato",
              "porciones":10,"tiempoMinutos":60,"dificultad":"Media",
              "ingredientes":"Leche\\nPistacho","pasos":"Mezclar\\nMantecar",
-             "productoMartini":"OraSì","autorNombre":"Otro","autorId":99,"oficial":true}
+             "productos":["orasi-barista"],"imagen":"/media/1b2c3d.jpg","video":"video_don_saco_roto_1",
+             "autorNombre":"Otro","autorId":99,"oficial":true,"recetaDelDia":true}
             """;
 
     private RecetaResponse respuestaEjemplo() {
         LocalDateTime fecha = LocalDateTime.of(2026, 11, 30, 12, 0);
         return new RecetaResponse(1L, "Gelato de pistacho", "Cremoso", "Gelato", 10, 60, "Media",
-                "Leche\nPistacho", "Mezclar\nMantecar", "OraSì", "Ana", 1L, true, fecha, fecha);
+                "Leche\nPistacho", "Mezclar\nMantecar", List.of("orasi-barista"), "/media/1b2c3d.jpg",
+                "video_don_saco_roto_1", "Ana", 1L, true, false, fecha, fecha);
     }
 
     @Test
@@ -98,11 +100,17 @@ class RecetaControllerTest {
                         .contentType(MediaType.APPLICATION_JSON).content(JSON_VALIDO))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.productoMartini").value("OraSì"))
+                .andExpect(jsonPath("$.productos[0]").value("orasi-barista"))
+                .andExpect(jsonPath("$.imagen").value("/media/1b2c3d.jpg"))
+                .andExpect(jsonPath("$.video").value("video_don_saco_roto_1"))
+                .andExpect(jsonPath("$.recetaDelDia").value(false))
                 .andExpect(jsonPath("$.oficial").value(true))
                 .andExpect(jsonPath("$.autorId").value(1));
 
-        verify(service).crear(argThat(req -> req.getTitulo().equals("Gelato de pistacho")), eq(1L));
+        verify(service).crear(argThat(req -> req.getTitulo().equals("Gelato de pistacho")
+                && req.getProductos().equals(List.of("orasi-barista"))
+                && req.getImagen().equals("/media/1b2c3d.jpg")
+                && req.getVideo().equals("video_don_saco_roto_1")), eq(1L));
     }
 
     @Test
@@ -166,6 +174,72 @@ class RecetaControllerTest {
                 .andExpect(jsonPath("$.errores.pasos").exists());
 
         verify(service, never()).crear(any(), anyLong());
+    }
+
+    /** Receta válida con una imagen, un video y productos dados (texto JSON ya entre comillas o null). */
+    private String jsonConMedia(String imagen, String video, String productos) {
+        return """
+                {"titulo":"Gelato de pistacho","categoria":"Gelato","ingredientes":"Leche","pasos":"Mezclar",
+                 "imagen":%s,"video":%s,"productos":%s}
+                """.formatted(imagen, video, productos);
+    }
+
+    @Test
+    void imagenYVideoAceptanRecursoUrlDeMediaONulo() throws Exception {
+        when(service.crear(any(RecetaRequest.class), eq(1L))).thenReturn(respuestaEjemplo());
+
+        for (String json : List.of(
+                jsonConMedia("\"receta_cioccolato\"", "\"video_don_saco_roto_1\"", "[\"ariba-choc\",\"decor-up\"]"),
+                jsonConMedia("\"/media/0f3a-9b2c.png\"", "\"/media/0f3a-9b2c.mp4\"", "[]"),
+                jsonConMedia("\"/media/abc.webp\"", "null", "null"),
+                jsonConMedia("null", "null", "null"))) {
+            mockMvc.perform(post("/api/recetas").header(CABECERA, "1")
+                            .contentType(MediaType.APPLICATION_JSON).content(json))
+                    .andExpect(status().isCreated());
+        }
+    }
+
+    @Test
+    void imagenInvalidaDevuelve400() throws Exception {
+        for (String imagen : List.of("\"https://otro.sitio/foto.jpg\"", "\"/media/foto.mp4\"",
+                "\"/media/../secreto.jpg\"", "\"Receta Cioccolato\"", "\"\"", "\"/uploads/foto.jpg\"")) {
+            mockMvc.perform(post("/api/recetas").header(CABECERA, "1")
+                            .contentType(MediaType.APPLICATION_JSON).content(jsonConMedia(imagen, "null", "null")))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errores.imagen").exists());
+        }
+        verify(service, never()).crear(any(), anyLong());
+    }
+
+    @Test
+    void videoInvalidoDevuelve400() throws Exception {
+        for (String video : List.of("\"/media/clip.jpg\"", "\"http://10.0.2.2:8082/media/clip.mp4\"",
+                "\"video-don-saco\"", "\"/media/clip.mov\"")) {
+            mockMvc.perform(post("/api/recetas").header(CABECERA, "1")
+                            .contentType(MediaType.APPLICATION_JSON).content(jsonConMedia("null", video, "null")))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errores.video").exists());
+        }
+        verify(service, never()).crear(any(), anyLong());
+    }
+
+    @Test
+    void productoInvalidoDevuelve400() throws Exception {
+        mockMvc.perform(post("/api/recetas").header(CABECERA, "1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonConMedia("null", "null", "[\"Ariba Chocolate\"]")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores['productos[0]']").exists());
+
+        mockMvc.perform(put("/api/recetas/1").header(CABECERA, "1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonConMedia("null", "null",
+                                "[\"a\",\"b\",\"c\",\"d\",\"e\",\"f\",\"g\",\"h\",\"i\"]")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.productos").exists());
+
+        verify(service, never()).crear(any(), anyLong());
+        verify(service, never()).actualizar(anyLong(), any(), anyLong());
     }
 
     @Test
