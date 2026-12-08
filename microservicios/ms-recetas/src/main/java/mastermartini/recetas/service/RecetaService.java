@@ -89,7 +89,19 @@ public class RecetaService {
         receta.setDificultad(req.getDificultad());
         receta.setIngredientes(req.getIngredientes());
         receta.setPasos(req.getPasos());
-        receta.setProductoMartini(req.getProductoMartini());
+        receta.setProductos(unirProductos(req.getProductos()));
+        // imagen y video ya vienen validados (RecetaRequest): recurso del APK o /media/...
+        receta.setImagen(req.getImagen());
+        receta.setVideo(req.getVideo());
+    }
+
+    /** ["ariba-choc","decor-up"] → "ariba-choc,decor-up" (sin repetidos); null si no hay. */
+    static String unirProductos(List<String> productos) {
+        if (productos == null) {
+            return null;
+        }
+        List<String> limpios = productos.stream().map(String::trim).filter(p -> !p.isEmpty()).distinct().toList();
+        return limpios.isEmpty() ? null : String.join(",", limpios);
     }
 
     private LocalDateTime ahora() {

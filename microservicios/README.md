@@ -88,7 +88,7 @@ java -jar target/ms-recetas-0.0.1-SNAPSHOT.jar --spring.profiles.active=h2   # H
 ./mvnw test
 ```
 
-Cada servicio tiene tests unitarios del Service (JUnit 5 + Mockito, con el repository simulado) y tests del Controller (`@WebMvcTest` + MockMvc, con el service simulado). No necesitan MySQL. En `ms-recetas`, el service se prueba con el cliente de ms-usuarios simulado (permisos por rol) y `UsuariosClienteTest` prueba ese cliente con `MockRestServiceServer` (404 → 403, error o servicio apagado → 503). `ms-usuarios` tiene una prueba de integración (`UsuariosIntegracionTest`) que aplica las migraciones en H2 en memoria, comprueba que cada cuenta semilla inicia sesión con su rol y recorre la recuperación de contraseña (pedir código → restablecer → login con la clave nueva → el código no sirve dos veces). En `ms-cursos` pasa lo mismo con `CursoService` y su `UsuariosClienteTest` (permisos de cursos, M17). `ms-cursos` además tiene una prueba de integración (`CursosIntegracionTest`, con el cliente de ms-usuarios simulado) que aplica las migraciones Flyway en H2 en memoria, comprueba que los cursos semilla no tienen autor y que solo un ADMIN los edita, y recorre el flujo inscripción → completar todas las lecciones → quiz reprobado → quiz aprobado (curso terminado) → certificado emitido una sola vez y verificable por su código.
+Cada servicio tiene tests unitarios del Service (JUnit 5 + Mockito, con el repository simulado) y tests del Controller (`@WebMvcTest` + MockMvc, con el service simulado). No necesitan MySQL. En `ms-recetas`, el service se prueba con el cliente de ms-usuarios simulado (permisos por rol) y `UsuariosClienteTest` prueba ese cliente con `MockRestServiceServer` (404 → 403, error o servicio apagado → 503). `ms-usuarios` tiene una prueba de integración (`UsuariosIntegracionTest`) que aplica las migraciones en H2 en memoria, comprueba que cada cuenta semilla inicia sesión con su rol y recorre la recuperación de contraseña (pedir código → restablecer → login con la clave nueva → el código no sirve dos veces). En `ms-cursos` pasa lo mismo con `CursoService` y su `UsuariosClienteTest` (permisos de cursos, M17). `ms-recetas` tiene una prueba de integración (`RecetasIntegracionTest`, con el cliente de ms-usuarios simulado) que aplica las migraciones Flyway en H2 en memoria con `ddl-auto=validate`, comprueba las 15 recetas semilla (foto, video, productos, autor, receta del día) y que una receta nueva no choca con los ids explícitos 100–109. `ms-cursos` además tiene una prueba de integración (`CursosIntegracionTest`, con el cliente de ms-usuarios simulado) que aplica las migraciones Flyway en H2 en memoria, comprueba que los cursos semilla no tienen autor y que solo un ADMIN los edita, y recorre el flujo inscripción → completar todas las lecciones → quiz reprobado → quiz aprobado (curso terminado) → certificado emitido una sola vez y verificable por su código.
 
 Usar **JDK 17 o 21**: con JDK 25 o superior Lombok falla con `ExceptionInInitializerError`.
 
@@ -123,7 +123,10 @@ Como son HTTP (sin HTTPS), la app necesita `android:usesCleartextTraffic="true"`
 | `CHEF` | Lo de CLIENTE + publica recetas oficiales y cursos. |
 | `ADMIN` | Lo de CHEF + modera la comunidad y cambia roles. |
 
-**Recetas** (`ms-recetas`): 5 recetas de Chocolatería, Pastelería, Bollería, Gelato y Salados, con productos Ariba, Caravella, Decor Up, OraSì y Maxime. Las 5 son **oficiales** (`V3__receta_oficial.sql`) y su `autorId` coincide con ms-usuarios: recetas 1 y 2 de Ana (id 1), 3 de Pedro (id 2), 4 y 5 de Demo (id 3).
+**Recetas** (`ms-recetas`): 15 recetas.
+- Ids 1–5 (`V2__datos_iniciales.sql`): Chocolatería, Pastelería, Bollería, Gelato y Salados. Son **oficiales** (`V3__receta_oficial.sql`) y su `autorId` coincide con ms-usuarios: recetas 1 y 2 de Ana (id 1), 3 de Pedro (id 2), 4 y 5 de Demo (id 3).
+- Ids 100–109 (`V5__recetas_de_la_app.sql`, M22): las 10 que la app tenía escritas en `RecetasDescubreRepositoryLocal`. Las de "Master Martini Oficial" son oficiales y sin `autorId` (solo un `ADMIN` las edita o borra); las de Don Saco Roto (102, 103, 104) y Valentina Soto (107) son de la comunidad, también sin `autorId`. La 100 (Torta Bianca) es la receta del día. 102 y 103 traen video.
+- Todas traen `imagen` (y las que tienen video, `video`) como nombre de un recurso del APK.
 
 **Cursos** (`ms-cursos`): los 7 cursos y 38 lecciones que usa la pantalla de cursos de la app, con los mismos ids (cursos 1–7, lecciones 101–106, 201–205, …, 701–705), ratings, reseñas, precios y colores. `V3__ratings_y_portadas.sql` (M12) da un rating distinto a cada curso, portadas propias a los cursos 4 y 7 y precio original al curso con 30% de descuento. `V4__modulos_contenido_y_quiz.sql` (M13) agrega 2–3 módulos por curso, el texto completo de las 38 lecciones (objetivo, insumos, paso a paso y errores comunes), un video de referencia por curso y un quiz de 5 preguntas por curso. No hay inscripciones iniciales.
 
@@ -214,7 +217,9 @@ Request:
 {"titulo":"Macarons de maracuyá","descripcion":"...","categoria":"Pastelería",
  "porciones":24,"tiempoMinutos":150,"dificultad":"Avanzada",
  "ingredientes":"150 g de harina de almendra\n110 g de claras",
- "pasos":"Tamizar.\nHornear a 150 °C.","productoMartini":"Ariba"}
+ "pasos":"Tamizar.\nHornear a 150 °C.",
+ "productos":["ariba-choc","decor-up"],
+ "imagen":"/media/3f2b1c0e-7a.jpg","video":"video_don_saco_roto_1"}
 ```
 
 Validaciones:
@@ -222,10 +227,14 @@ Validaciones:
 - `titulo`: obligatorio, entre 3 y 120 caracteres.
 - `categoria`, `ingredientes` y `pasos`: obligatorios.
 - `porciones` y `tiempoMinutos`: deben ser al menos 1.
-- Largos máximos: `categoria` 50, `dificultad` 20, `productoMartini` 80.
+- Largos máximos: `categoria` 50, `dificultad` 20.
+- `productos` (opcional): ids del catálogo de la app (`ariba-choc`, `caravella-cream`, `decor-up`, `orasi-barista`, `maxime-butter`), hasta 8, cada uno con minúsculas, dígitos y `-`. Los repetidos se guardan una vez.
+- `imagen` y `video` (opcionales, `null` = sin foto o sin video): o el **nombre de un recurso de la app** (minúsculas, dígitos y `_`, ej. `receta_cioccolato`, `video_don_saco_roto_1`) o el **camino que devolvió `POST /api/media`** (`/media/<uuid>.jpg|png|webp` para la imagen, `/media/<uuid>.mp4` para el video). Una URL completa, otra extensión o un texto vacío → **400** con el error en `errores.imagen` / `errores.video`. Los recursos de la app no se comprueban en el servidor (el nombre lo resuelve la app).
 - `ingredientes` y `pasos` se escriben uno por línea (`\n`).
 
-La respuesta trae los mismos campos más `id`, `autorId`, `autorNombre`, `oficial` (true/false), `fechaCreacion` y `fechaActualizacion`, con formato `"2026-11-30T12:00:00"`.
+La respuesta trae los mismos campos más `id`, `autorId`, `autorNombre`, `oficial` (true/false), `recetaDelDia` (true/false), `fechaCreacion` y `fechaActualizacion`, con formato `"2026-11-30T12:00:00"`. `productos` siempre es una lista (vacía si no hay). `recetaDelDia` lo fija solo la semilla: si viene en el request, se ignora.
+
+Desde M22 (`V4__multimedia_y_productos.sql`) ya no existe `productoMartini`: el nombre que tenía cada receta pasó a su id en `productos` (Ariba → `ariba-choc`, Caravella → `caravella-cream`, Decor Up → `decor-up`, OraSì → `orasi-barista`, Maxime → `maxime-butter`).
 
 ### ms-cursos (http://localhost:8083)
 
@@ -361,13 +370,13 @@ curl "http://localhost:8082/api/recetas?categoria=Gelato"
 curl http://localhost:8082/api/recetas/1
 # Escrituras: necesitan ms-usuarios encendido y la cabecera X-Usuario-Id (3 = demo, CLIENTE; 1 = Ana, CHEF; 4 = admin)
 curl -X POST http://localhost:8082/api/recetas -H "X-Usuario-Id: 3" -H "Content-Type: application/json" \
-     -d '{"titulo":"Brownie","categoria":"Pasteleria","porciones":12,"tiempoMinutos":45,"dificultad":"Facil","ingredientes":"Chocolate\nHuevos","pasos":"Mezclar\nHornear","productoMartini":"Ariba"}'
-# (cambiar 6 por el id que devolvió el POST; la receta es de demo)
-curl -X PUT http://localhost:8082/api/recetas/6 -H "X-Usuario-Id: 3" -H "Content-Type: application/json" \
+     -d '{"titulo":"Brownie","categoria":"Pasteleria","porciones":12,"tiempoMinutos":45,"dificultad":"Facil","ingredientes":"Chocolate\nHuevos","pasos":"Mezclar\nHornear","productos":["ariba-choc"],"imagen":"receta_pasteleria"}'
+# (cambiar 110 por el id que devolvió el POST; en una base nueva la primera receta creada es la 110; es de demo)
+curl -X PUT http://localhost:8082/api/recetas/110 -H "X-Usuario-Id: 3" -H "Content-Type: application/json" \
      -d '{"titulo":"Brownie v2","categoria":"Pasteleria","porciones":10,"tiempoMinutos":40,"ingredientes":"Chocolate\nHuevos","pasos":"Mezclar\nHornear"}'
 curl -X DELETE http://localhost:8082/api/recetas/1                          # 401: sin cabecera
 curl -X DELETE http://localhost:8082/api/recetas/1 -H "X-Usuario-Id: 3"     # 403: demo no es autor de la receta 1
-curl -X DELETE http://localhost:8082/api/recetas/6 -H "X-Usuario-Id: 4"     # 204: el admin borra cualquiera
+curl -X DELETE http://localhost:8082/api/recetas/110 -H "X-Usuario-Id: 4"   # 204: el admin borra cualquiera
 
 # Fotos y videos (igual en ms-cursos, puerto 8083). Devuelve {"url":"/media/<uuid>.mp4","tipo":"VIDEO"}
 curl -F archivo=@video.mp4 -H "X-Usuario-Id: 3" http://localhost:8082/api/media
