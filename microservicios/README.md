@@ -274,10 +274,11 @@ Request de curso (`POST`/`PUT`):
 
 - Obligatorios: `moduloNumero` (≥ 1), `titulo` (3 a 150), `especialidades` (al menos una), `nivel`, `resumen`, `precio` (≥ 0; **0 = gratis**) y `lecciones` (al menos una, cada una con `numero` ≥ 1 y `titulo`).
 - `especialidades`: `CHOCOLATERIA`, `PASTELERIA_VITRINA`, `HELADERIA`, `BOLLERIA`, `MASAS_DE_HOJA`, `GALLETAS`, `EMPANADAS`, `PRODUCTOS_DE_HORNEO` (las de `EspecialidadCurso` en la app). Otro valor → 400.
-- `rating` entre 0 y 5; colores con formato `#RRGGBB`; `imagen` es el nombre del drawable en la app.
+- `rating` entre 0 y 5; colores con formato `#RRGGBB`.
+- `imagen` (portada) y `lecciones[].video` (opcionales, `null` = sin archivo), desde M24 con la misma regla que ms-recetas: o el **nombre de un recurso de la app** (minúsculas, dígitos y `_`, ej. `curso_gelato_orasi`, `video_don_saco_roto_1`) o el **camino que devolvió `POST /api/media` de ms-cursos** (`/media/<uuid>.jpg|png|webp` para la portada, `/media/<uuid>.mp4` para el video). Una URL completa, otra extensión o un texto vacío → **400** con el error en `errores.imagen` / `errores['lecciones[0].video']`. Máximo 100 caracteres (largo de la columna).
 - `chef` es opcional (máx. 100): sin él se usa el nombre del autor (al crear) o se conserva el actual (al editar).
 - Dos lecciones con el mismo `numero` → 400.
-- `modulos` (opcional): `[{"numero":1,"titulo":"Base"}, ...]`; cada lección puede indicar `modulo` (por defecto 1, debe existir) y `video` (nombre del recurso raw en la app). Sin `modulos`, al crear se usa un módulo 1 y al editar se conservan los actuales. Las preguntas del quiz no se editan por la API (vienen de la migración).
+- `modulos` (opcional): `[{"numero":1,"titulo":"Base"}, ...]`; cada lección puede indicar `modulo` (por defecto 1, debe existir), `contenido` (texto con `# Objetivo`, `# Insumos`, `# Paso a paso`, `# Errores comunes`) y `video` (ver arriba). Sin `modulos`, al crear se usa un módulo 1 y al editar se conservan los actuales. Las preguntas del quiz no se editan por la API (vienen de la migración).
 - **PUT sincroniza las lecciones por `numero`:** las que ya existen se editan y conservan su id (y el progreso de los alumnos), las nuevas se crean y las que no vienen se eliminan.
 
 La respuesta trae además `id`, `autorId` (`null` en los cursos de Master Martini), `esGratuito`, `leccionesCount`, cada lección con su `id`, `modulo` y `video`, los `modulos` y las `preguntas` del quiz (`id`, `numero`, `enunciado`, `opciones`) **sin la respuesta correcta**: la corrección se hace solo en el servidor.
