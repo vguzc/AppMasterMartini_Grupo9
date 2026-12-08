@@ -200,6 +200,8 @@ microservicios/
 | PUT | `/api/usuarios/{id}/rol` | Cambiar rol (`{"rol":"CHEF"}`); solo un ADMIN, identificado con la cabecera `X-Usuario-Id` (200 / 400 / 401 / 403 / 404 / 409) |
 
 ### Microservicio `ms-recetas` (puerto 8082)
+Guarda 15 recetas semilla: las 5 originales (ids 1–5) y, desde M22, las 10 que la app tenía escritas en el código (ids 100–109, con las de Don Saco Roto y su video). Cada receta trae `imagen` y `video` (nombre de un recurso del APK o un archivo subido con `POST /api/media`), `productos` (ids del catálogo de la app) y `recetaDelDia`. Detalle en `microservicios/README.md`.
+
 | Método | Endpoint | Uso en la app |
 |---|---|---|
 | GET | `/api/recetas` · `/api/recetas?categoria=Gelato` | Lista y filtro del Recetario Martini |
