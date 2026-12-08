@@ -157,6 +157,28 @@ class CursosIntegracionTest {
 
     @Test
     @Transactional
+    void cursoConPortadaYVideoSubidosSeGuardaYSeEdita() {
+        when(usuarios.obtener(2L)).thenReturn(new UsuarioRemoto(2L, "Ana Pérez", Rol.CHEF));
+        var req = DatosPrueba.cursoRequest();
+        req.setImagen("/media/3f2a9c1e-0b7d-4e55-9a10-2b6c8d9e0f12.jpg");
+        req.getLecciones().get(0).setVideo("/media/77aa9c1e-0b7d-4e55-9a10-2b6c8d9e0f12.mp4");
+        req.getLecciones().get(0).setContenido("# Objetivo\nTemplar\n\n# Paso a paso\n1. Fundir");
+
+        CursoResponse nuevo = cursoService.crear(req, 2L);
+        assertThat(nuevo.getImagen()).isEqualTo("/media/3f2a9c1e-0b7d-4e55-9a10-2b6c8d9e0f12.jpg");
+        assertThat(nuevo.getLecciones().get(0).getVideo()).isEqualTo("/media/77aa9c1e-0b7d-4e55-9a10-2b6c8d9e0f12.mp4");
+        assertThat(nuevo.getLecciones().get(0).getContenido()).startsWith("# Objetivo");
+
+        req.getLecciones().get(0).setContenido("# Objetivo\nTemplar mejor");
+        req.getLecciones().get(0).setVideo(null);
+        CursoResponse editado = cursoService.actualizar(nuevo.getId(), req, 2L);
+        assertThat(editado.getLecciones().get(0).getContenido()).isEqualTo("# Objetivo\nTemplar mejor");
+        assertThat(editado.getLecciones().get(0).getVideo()).isNull();
+        assertThat(editado.getLecciones().get(0).getId()).isEqualTo(nuevo.getLecciones().get(0).getId());
+    }
+
+    @Test
+    @Transactional
     void cursoSemillaSoloLoEditaUnAdmin() {
         when(usuarios.obtener(2L)).thenReturn(new UsuarioRemoto(2L, "Ana Pérez", Rol.CHEF));
         when(usuarios.obtener(4L)).thenReturn(new UsuarioRemoto(4L, "Admin Martini", Rol.ADMIN));

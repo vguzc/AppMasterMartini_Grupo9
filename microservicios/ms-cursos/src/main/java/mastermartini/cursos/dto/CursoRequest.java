@@ -23,6 +23,11 @@ import lombok.NoArgsConstructor;
 @Builder
 public class CursoRequest {
 
+    /** Nombre de un recurso del APK (ej. {@code curso_gelato_orasi}); máx. 100, como la columna. */
+    public static final String RECURSO = "[a-z][a-z0-9_]{0,99}";
+    /** Camino de un archivo subido con {@code POST /api/media} (M20); se completa con la extensión. */
+    public static final String MEDIA = "/media/[A-Za-z0-9-]+\\.";
+
     @NotNull(message = "El número de módulo es obligatorio")
     @Min(value = 1, message = "El número de módulo debe ser al menos 1")
     private Integer moduloNumero;
@@ -54,7 +59,10 @@ public class CursoRequest {
 
     private String descripcionDetallada;
 
+    /** Opcional (M24): nombre de recurso del APK o camino /media/… de una imagen subida. */
     @Size(max = 100, message = "La imagen no puede superar 100 caracteres")
+    @Pattern(regexp = RECURSO + "|" + MEDIA + "(jpg|png|webp)",
+            message = "La imagen debe ser el nombre de un recurso de la app o un camino /media/<archivo>.jpg|png|webp")
     private String imagen;
 
     @NotNull(message = "El precio es obligatorio (0 = gratis)")
