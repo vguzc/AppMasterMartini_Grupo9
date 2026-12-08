@@ -3,6 +3,9 @@ package com.example.appmastermartini_grupo9.ui.screens
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
+import com.example.appmastermartini_grupo9.repository.MediaReceta
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -103,17 +106,24 @@ fun CrearRecetaScreen(
     val context = LocalContext.current
     val estadoRecetas by recetasViewModel.uiState.collectAsState()
     val borrador = estadoRecetas.borrador
-    val recetasExistentes = estadoRecetas.recetas
-    val sesionActiva by viewModel.sesionActiva.collectAsState()
-    val nombreUsuarioActual by viewModel.nombreUsuario.collectAsState()
-    val correoUsuarioActual by viewModel.correoUsuario.collectAsState()
+    val esEdicion = borrador.esEdicion
     val rol by viewModel.rol.collectAsState()
 
-    var errorValidacion by remember { mutableStateOf<String?>(null) }
+    val errorValidacion = estadoRecetas.errorPublicacion
+    val pasoPublicacion = estadoRecetas.publicando
+    val publicandoReceta = pasoPublicacion != null
     var pedirInicioSesion by remember { mutableStateOf(false) }
-    var recetaRecienPublicadaId by remember { mutableIntStateOf(-1) }
-    var publicandoReceta by remember { mutableStateOf(false) }
+    val recetaRecienPublicadaId = estadoRecetas.recetaPublicadaId ?: -1
     var tempCameraUri by remember { mutableStateOf<Uri?>(null) }
+    val cerrar: () -> Unit = {
+        if (esEdicion) recetasViewModel.limpiarBorrador()
+        onClose()
+    }
+    // Lo ya guardado en el servidor al editar (foto o video de /media o del APK).
+    val imagenActualUrl = MediaReceta.url(borrador.imagenActual)
+    val videoActualUri = remember(borrador.videoActual) { MediaReceta.url(borrador.videoActual)?.let(Uri::parse) }
+    val videoActualRes = MediaReceta.videoRes(borrador.videoActual)
+    val tieneVideoActual = borrador.videoUri == null && (videoActualUri != null || videoActualRes != 0)
 
     val portadasSugeridas = remember {
         listOf(
@@ -178,10 +188,6 @@ fun CrearRecetaScreen(
     }
 
     if (pedirInicioSesion) {
-        var inputNombre by remember { mutableStateOf(nombreUsuarioActual) }
-        var inputCorreo by remember { mutableStateOf(correoUsuarioActual) }
-        var errorLogin by remember { mutableStateOf<String?>(null) }
-
         AlertDialog(
             onDismissRequest = { pedirInicioSesion = false },
             title = {
@@ -191,55 +197,21 @@ fun CrearRecetaScreen(
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "Tu texto se ha conservado. Confirma tus datos para asociar esta publicación a tu perfil.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
-                    )
-                    OutlinedTextField(
-                        value = inputNombre,
-                        onValueChange = {
-                            inputNombre = it
-                            errorLogin = null
-                        },
-                        label = { Text("Tu nombre o alias gastronómico") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = inputCorreo,
-                        onValueChange = {
-                            inputCorreo = it
-                            errorLogin = null
-                        },
-                        label = { Text("Correo electrónico") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    if (errorLogin != null) {
-                        Text(
-                            text = errorLogin!!,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
+                Text(
+                    text = "Tu borrador se conserva. Las recetas se guardan en el servidor de Master Martini " +
+                        "a nombre de tu cuenta, así que necesitas iniciar sesión.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        if (inputNombre.isBlank() || !inputCorreo.contains("@")) {
-                            errorLogin = "Ingresa un nombre y un correo válido."
-                        } else {
-                            viewModel.iniciarSesionConDatos(inputNombre, inputCorreo)
-                            pedirInicioSesion = false
-                            recetaRecienPublicadaId = recetasViewModel.publicarRecetaDesdeBorrador(autor = viewModel.nombreUsuario.value, rol = viewModel.rol.value) ?: -1
-                        }
+                        pedirInicioSesion = false
+                        viewModel.navigateTo(Screen.Login)
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MartiniGreen)
                 ) {
-                    Text("Acceder y publicar", color = Color.White)
+                    Text("Iniciar sesión", color = Color.White)
                 }
             },
             dismissButton = {
@@ -250,11 +222,19 @@ fun CrearRecetaScreen(
         )
     }
 
-    if (recetaRecienPublicadaId != -1) {
+    if (recetaRecienPublicadaId != -1 && estadoRecetas.publicadaFueEdicion) {
+        LaunchedEffect(recetaRecienPublicadaId) {
+            recetasViewModel.publicacionVista()
+            Toast.makeText(context, "Receta actualizada", Toast.LENGTH_SHORT).show()
+            onClose()
+        }
+    }
+
+    if (recetaRecienPublicadaId != -1 && !estadoRecetas.publicadaFueEdicion) {
         AlertDialog(
             onDismissRequest = {
                 val targetId = recetaRecienPublicadaId
-                recetaRecienPublicadaId = -1
+                recetasViewModel.publicacionVista()
                 onClose()
                 viewModel.navigateTo(Screen.RecetaDetalle(targetId))
             },
@@ -268,13 +248,13 @@ fun CrearRecetaScreen(
             },
             title = {
                 Text(
-                    text = "¡Receta subida a Descubre!",
+                    text = if (rol.puedePublicarRecetaOficial) "¡Receta oficial publicada!" else "¡Receta publicada!",
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
                 )
             },
             text = {
                 Text(
-                    text = "Tu preparación ya aparece en el mosaico de Descubre y en la pestaña Subidas de tu perfil.",
+                    text = "Tu preparación ya está en Recetas y en la pestaña Subidas de tu perfil.",
                     style = MaterialTheme.typography.bodyMedium
                 )
             },
@@ -282,7 +262,7 @@ fun CrearRecetaScreen(
                 Button(
                     onClick = {
                         val targetId = recetaRecienPublicadaId
-                        recetaRecienPublicadaId = -1
+                        recetasViewModel.publicacionVista()
                         onClose()
                         viewModel.navigateTo(Screen.RecetaDetalle(targetId))
                     },
@@ -294,7 +274,7 @@ fun CrearRecetaScreen(
             dismissButton = {
                 TextButton(
                     onClick = {
-                        recetaRecienPublicadaId = -1
+                        recetasViewModel.publicacionVista()
                         onClose()
                         viewModel.navigateBottomTab(Screen.Recetas)
                     }
@@ -325,7 +305,7 @@ fun CrearRecetaScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Surface(
-                    onClick = onClose,
+                    onClick = cerrar,
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.size(40.dp)
@@ -340,13 +320,13 @@ fun CrearRecetaScreen(
                     }
                 }
                 Text(
-                    text = "Subir receta",
+                    text = if (esEdicion) "Editar receta" else "Subir receta",
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onBackground
                 )
             }
 
-            IconButtonOnClose(onClose = onClose)
+            IconButtonOnClose(onClose = cerrar)
         }
 
         Column(
@@ -374,6 +354,13 @@ fun CrearRecetaScreen(
                             AsyncImage(
                                 model = borrador.imagenUri,
                                 contentDescription = "Foto seleccionada",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else if (imagenActualUrl != null) {
+                            AsyncImage(
+                                model = imagenActualUrl,
+                                contentDescription = "Foto actual de la receta",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -454,7 +441,8 @@ fun CrearRecetaScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         portadasSugeridas.forEach { (resId, etiqueta) ->
-                            val seleccionada = borrador.imagenUri == null && borrador.imagenRes == resId
+                            val seleccionada = borrador.imagenUri == null && imagenActualUrl == null &&
+                                borrador.imagenRes == resId
                             Box(
                                 modifier = Modifier
                                     .size(width = 76.dp, height = 52.dp)
@@ -490,7 +478,7 @@ fun CrearRecetaScreen(
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onBackground
                         )
-                        if (borrador.videoUri != null) {
+                        if (borrador.videoUri != null || tieneVideoActual) {
                             Text(
                                 text = "Quitar video",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
@@ -500,7 +488,7 @@ fun CrearRecetaScreen(
                         }
                     }
 
-                    if (borrador.videoUri != null) {
+                    if (borrador.videoUri != null || tieneVideoActual) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -508,7 +496,8 @@ fun CrearRecetaScreen(
                                 .background(Color.Black)
                         ) {
                             MartiniVideoPlayer(
-                                videoUri = borrador.videoUri,
+                                videoUri = borrador.videoUri ?: videoActualUri,
+                                videoRes = if (borrador.videoUri == null) videoActualRes else 0,
                                 autoPlay = true,
                                 initialMuted = true,
                                 contentDescription = "Video seleccionado",
@@ -595,7 +584,6 @@ fun CrearRecetaScreen(
                 OutlinedTextField(
                     value = borrador.nombre,
                     onValueChange = { nuevo ->
-                        errorValidacion = null
                         recetasViewModel.actualizarBorrador { it.copy(nombre = nuevo) }
                     },
                     label = { Text("Nombre de la receta *") },
@@ -612,7 +600,6 @@ fun CrearRecetaScreen(
                 OutlinedTextField(
                     value = borrador.descripcion,
                     onValueChange = { nuevo ->
-                        errorValidacion = null
                         recetasViewModel.actualizarBorrador { it.copy(descripcion = nuevo) }
                     },
                     label = { Text("Descripción breve *") },
@@ -643,10 +630,23 @@ fun CrearRecetaScreen(
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.width(105.dp)
                     )
+                    OutlinedTextField(
+                        value = borrador.porciones,
+                        onValueChange = { nuevo ->
+                            recetasViewModel.actualizarBorrador { it.copy(porciones = nuevo.filter(Char::isDigit).take(4)) }
+                        },
+                        label = { Text("Porciones") },
+                        placeholder = { Text("8") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.width(115.dp)
+                    )
+                }
 
                     Row(
                         modifier = Modifier
-                            .weight(1f)
+                            .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -665,12 +665,10 @@ fun CrearRecetaScreen(
                             )
                         }
                     }
-                }
 
                 OutlinedTextField(
                     value = borrador.ingredientes,
                     onValueChange = { nuevo ->
-                        errorValidacion = null
                         recetasViewModel.actualizarBorrador { it.copy(ingredientes = nuevo) }
                     },
                     label = { Text("Ingredientes (uno por línea) *") },
@@ -690,7 +688,6 @@ fun CrearRecetaScreen(
                 OutlinedTextField(
                     value = borrador.pasos,
                     onValueChange = { nuevo ->
-                        errorValidacion = null
                         recetasViewModel.actualizarBorrador { it.copy(pasos = nuevo) }
                     },
                     label = { Text("Pasos de preparación (uno por línea) *") },
@@ -750,35 +747,23 @@ fun CrearRecetaScreen(
                     }
                 }
 
-                if (rol.puedePublicarRecetaOficial) {
+                if (!esEdicion) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = MartiniGreenContainer,
+                        color = if (rol.puedePublicarRecetaOficial) MartiniGreenContainer else MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Publicar como receta oficial",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MartiniGreenDark
-                                )
-                                Text(
-                                    text = "Sale con el sello verificado Master Martini (${rol.etiqueta}).",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MartiniGreenDark.copy(alpha = 0.8f)
-                                )
-                            }
-                            Switch(
-                                checked = borrador.publicarComoOficial,
-                                onCheckedChange = { marcado ->
-                                    recetasViewModel.actualizarBorrador { it.copy(publicarComoOficial = marcado) }
-                                },
-                                colors = SwitchDefaults.colors(checkedTrackColor = MartiniGreen)
+                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                            Text(
+                                text = if (rol.puedePublicarRecetaOficial) "Se publicará como receta oficial ✓ Martini"
+                                else "Se publicará como receta de la comunidad",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = if (rol.puedePublicarRecetaOficial) MartiniGreenDark else MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (rol.puedePublicarRecetaOficial) "Por tu rol (${rol.etiqueta}) sale con el sello verificado Master Martini."
+                                else "Aparece con tu nombre en Recetas; solo tú o un administrador pueden editarla o borrarla.",
+                                style = MaterialTheme.typography.bodySmall
                             )
                         }
                     }
@@ -805,70 +790,55 @@ fun CrearRecetaScreen(
                 tonalElevation = 4.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Button(
-                    onClick = {
-                        when {
-                            borrador.nombre.trim().length < 4 -> {
-                                errorValidacion = "Ingresa un nombre descriptivo para la receta."
-                            }
-                            borrador.descripcion.trim().length < 8 -> {
-                                errorValidacion = "Agrega una breve descripción de tu receta."
-                            }
-                            borrador.ingredientes.trim().isEmpty() -> {
-                                errorValidacion = "Indica al menos un ingrediente."
-                            }
-                            borrador.pasos.trim().isEmpty() -> {
-                                errorValidacion = "Describe los pasos de preparación."
-                            }
-                            !sesionActiva -> {
+                Column {
+                    Button(
+                        onClick = {
+                            if (!esEdicion && !estadoRecetas.puedePublicar) {
                                 pedirInicioSesion = true
+                            } else {
+                                recetasViewModel.publicarBorrador()
                             }
-                            else -> {
-                                publicandoReceta = true
-                                recetaRecienPublicadaId = recetasViewModel.publicarRecetaDesdeBorrador(autor = viewModel.nombreUsuario.value, rol = viewModel.rol.value) ?: -1
-                                publicandoReceta = false
-                            }
+                        },
+                        enabled = !publicandoReceta,
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MartiniGreen,
+                            disabledContainerColor = MartiniGreen.copy(alpha = 0.65f)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 12.dp)
+                            .height(52.dp)
+                    ) {
+                        if (publicandoReceta) {
+                            CircularProgressIndicator(
+                                color = Color.White,
+                                strokeWidth = 2.5.dp,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = pasoPublicacion ?: "Publicando…",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = Color.White
+                            )
+                        } else {
+                            Text(
+                                text = if (esEdicion) "Guardar cambios" else "Publicar receta",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = Color.White
+                            )
                         }
-                    },
-                    enabled = !publicandoReceta,
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MartiniGreen,
-                        disabledContainerColor = MartiniGreen.copy(alpha = 0.65f)
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 12.dp)
-                        .height(52.dp)
-                ) {
+                    }
+
                     if (publicandoReceta) {
-                        CircularProgressIndicator(
-                            color = Color.White,
-                            strokeWidth = 2.5.dp,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "Publicando receta...",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = Color.White
-                        )
-                    } else {
-                        Text(
-                            text = "Publicar receta en Descubre",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = Color.White
+                            text = "No cierres la pantalla: los videos pueden tardar en subir.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MartiniGreen,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
                         )
                     }
-                }
-
-                if (publicandoReceta) {
-                    Text(
-                        text = "Guardando ingredientes y subiendo tu receta...",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MartiniGreen,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
-                    )
                 }
             }
     }

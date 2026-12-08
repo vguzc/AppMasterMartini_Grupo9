@@ -140,7 +140,7 @@ class MainViewModelTest {
             viewModel.navigationEvents.collect { eventos.add(it) }
         }
 
-        viewModel.navigateTo(Screen.RecetarioNube)
+        viewModel.navigateTo(Screen.PostresMundo)
         viewModel.navigateBottomTab(Screen.Profile)
         viewModel.navigateBottomTab(Screen.CrearReceta)
         viewModel.navigateBack()

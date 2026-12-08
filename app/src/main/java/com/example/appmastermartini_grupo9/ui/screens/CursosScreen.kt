@@ -99,6 +99,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.appmastermartini_grupo9.ui.components.EstadoError
 import com.example.appmastermartini_grupo9.model.BloqueLeccion
 import com.example.appmastermartini_grupo9.model.CursoGastronomico
 import com.example.appmastermartini_grupo9.model.EspecialidadCurso

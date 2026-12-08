@@ -44,8 +44,6 @@ import com.example.appmastermartini_grupo9.ui.screens.CursosScreen
 import com.example.appmastermartini_grupo9.ui.screens.PerfilCreadorScreen
 import com.example.appmastermartini_grupo9.ui.screens.PerfilFotoScreen
 import com.example.appmastermartini_grupo9.ui.screens.PostresMundoScreen
-import com.example.appmastermartini_grupo9.ui.screens.RecetaFormScreen
-import com.example.appmastermartini_grupo9.ui.screens.RecetarioNubeScreen
 import com.example.appmastermartini_grupo9.ui.screens.ProfileScreen
 import com.example.appmastermartini_grupo9.ui.screens.RecetaDetalleScreen
 import com.example.appmastermartini_grupo9.ui.screens.RecetasScreen
@@ -62,7 +60,6 @@ import com.example.appmastermartini_grupo9.viewmodel.MainViewModel
 import com.example.appmastermartini_grupo9.viewmodel.PerfilViewModel
 import com.example.appmastermartini_grupo9.viewmodel.PostresViewModel
 import com.example.appmastermartini_grupo9.viewmodel.RecetasDescubreViewModel
-import com.example.appmastermartini_grupo9.viewmodel.RecetasRemotasViewModel
 import com.example.appmastermartini_grupo9.viewmodel.UsuarioViewModel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
@@ -104,7 +101,7 @@ class MainActivity : ComponentActivity() {
         pedirPermisoRedLocal()
         setContent {
             val mainViewModel: MainViewModel = viewModel()
-            val recetasViewModel: RecetasDescubreViewModel = viewModel()
+            val recetasViewModel: RecetasDescubreViewModel = viewModel(factory = RecetasDescubreViewModel.Factory)
             val coleccionesViewModel: ColeccionesViewModel = viewModel()
             val comunidadViewModel: ComunidadViewModel = viewModel()
             val configuracionViewModel: ConfiguracionViewModel = viewModel()
@@ -113,7 +110,6 @@ class MainActivity : ComponentActivity() {
             val estadoViewModel: EstadoViewModel = viewModel()
             val perfilViewModel: PerfilViewModel = viewModel()
             val authViewModel: AuthViewModel = viewModel()
-            val recetasRemotasViewModel: RecetasRemotasViewModel = viewModel()
             val postresViewModel: PostresViewModel = viewModel()
             val nombreSesion by mainViewModel.nombreUsuario.collectAsState()
             val usuarioIdRemoto by mainViewModel.usuarioIdRemoto.collectAsState()
@@ -141,7 +137,6 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(propietarioContenido) {
                 propietarioContenido?.let { nombre ->
-                    recetasViewModel.sincronizarConUsuario(nombre)
                     comunidadViewModel.sincronizarConUsuario(nombre)
                 }
             }
@@ -150,7 +145,14 @@ class MainActivity : ComponentActivity() {
                 cursosViewModel.establecerUsuario(usuarioIdRemoto)
             }
             LaunchedEffect(usuarioIdRemoto, rolSesion) {
-                recetasRemotasViewModel.establecerSesion(usuarioIdRemoto, rolSesion)
+                recetasViewModel.establecerSesion(usuarioIdRemoto, rolSesion)
+            }
+            val mensajeRecetas = recetasViewModel.uiState.collectAsState().value.mensaje
+            LaunchedEffect(mensajeRecetas) {
+                mensajeRecetas?.let {
+                    Toast.makeText(this@MainActivity, it, Toast.LENGTH_LONG).show()
+                    recetasViewModel.mensajeMostrado()
+                }
             }
             LaunchedEffect(nombreSesion) {
                 cursosViewModel.establecerNombre(nombreSesion)
@@ -370,22 +372,6 @@ class MainActivity : ComponentActivity() {
                                 navController = navController,
                                 viewModel = mainViewModel,
                                 estadoViewModel = estadoViewModel
-                            )
-                        }
-
-                        composable(route = Screen.RecetarioNube.route) {
-                            RecetarioNubeScreen(
-                                viewModel = recetasRemotasViewModel,
-                                onBack = { navController.popBackStack() },
-                                onNuevaReceta = { navController.navigate(Screen.RecetaForm.route) },
-                                onEditarReceta = { navController.navigate(Screen.RecetaForm.route) }
-                            )
-                        }
-
-                        composable(route = Screen.RecetaForm.route) {
-                            RecetaFormScreen(
-                                viewModel = recetasRemotasViewModel,
-                                onClose = { navController.popBackStack() }
                             )
                         }
 

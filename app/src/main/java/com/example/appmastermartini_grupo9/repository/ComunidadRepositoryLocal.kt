@@ -84,7 +84,7 @@ class ComunidadRepositoryLocal : ComunidadRepository {
                 imagenRes = 0,
                 likesBase = 53,
                 repostsBase = 16,
-                recetaOficialId = 2,
+                recetaOficialId = 105,
                 comentarios = listOf(
                     ComentarioComunidad(
                         id = 1,
@@ -108,7 +108,7 @@ class ComunidadRepositoryLocal : ComunidadRepository {
                 imagenRes = R.drawable.receta_gelato,
                 likesBase = 31,
                 repostsBase = 4,
-                recetaOficialId = 4,
+                recetaOficialId = 108,
                 comentarios = emptyList()
             ),
             PublicacionComunidad(
@@ -127,7 +127,7 @@ class ComunidadRepositoryLocal : ComunidadRepository {
                 videoRes = R.raw.video_don_saco_roto_1,
                 likesBase = 34,
                 repostsBase = 12,
-                recetaOficialId = 6,
+                recetaOficialId = 102,
                 comentarios = listOf(
                     ComentarioComunidad(
                         id = 1,
@@ -160,7 +160,7 @@ class ComunidadRepositoryLocal : ComunidadRepository {
                 videoRes = R.raw.video_don_saco_roto_2,
                 likesBase = 46,
                 repostsBase = 18,
-                recetaOficialId = 7,
+                recetaOficialId = 103,
                 comentarios = listOf(
                     ComentarioComunidad(
                         id = 1,
@@ -192,7 +192,7 @@ class ComunidadRepositoryLocal : ComunidadRepository {
                 imagenUri = Uri.parse("https://cdnx.jumpseller.com/la-josefa/image/24364266/resize/1200/1200?1684012464"),
                 likesBase = 58,
                 repostsBase = 21,
-                recetaOficialId = 8,
+                recetaOficialId = 104,
                 comentarios = listOf(
                     ComentarioComunidad(
                         id = 1,
@@ -217,7 +217,7 @@ class ComunidadRepositoryLocal : ComunidadRepository {
                 imagenRes = R.drawable.receta_pasteleria,
                 likesBase = 19,
                 repostsBase = 6,
-                recetaOficialId = 1,
+                recetaOficialId = 101,
                 comentarios = listOf(
                     ComentarioComunidad(
                         id = 1,

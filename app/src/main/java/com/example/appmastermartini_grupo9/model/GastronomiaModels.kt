@@ -12,11 +12,14 @@ data class RecetaOficial(
     val tiempo: String,
     val nivel: String,
     val porciones: String,
+    /** Portada del APK; también se muestra mientras carga [imagenUrl] o si falla. */
     @param:DrawableRes val imagenRes: Int,
-    val imagenUri: Uri? = null,
+    /** URL completa de una foto subida a ms-recetas (`http://…/media/…`). */
+    val imagenUrl: String? = null,
     val videoRes: Int = 0,
-    val videoUri: Uri? = null,
+    val videoUrl: String? = null,
     val autor: String = "Master Martini Oficial",
+    val autorId: Long? = null,
     val esOficialMartini: Boolean = true,
     val esPropiaUsuario: Boolean = false,
     val esRecetaDelDia: Boolean = false,
@@ -164,5 +167,14 @@ data class BorradorReceta(
     val imagenUri: Uri? = null,
     val videoRes: Int = 0,
     val videoUri: Uri? = null,
-    val publicarComoOficial: Boolean = false
-)
+    /** Porciones como texto del formulario (opcional). */
+    val porciones: String = "",
+    /** Se conserva al editar (el formulario no la muestra). */
+    val dificultad: String? = null,
+    /** Al editar: id de la receta y los valores `imagen`/`video` que ya tiene en el servidor. */
+    val idEdicion: Int? = null,
+    val imagenActual: String? = null,
+    val videoActual: String? = null
+) {
+    val esEdicion: Boolean get() = idEdicion != null
+}

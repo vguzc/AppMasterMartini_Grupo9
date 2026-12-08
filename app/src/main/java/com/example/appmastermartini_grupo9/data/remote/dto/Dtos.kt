@@ -7,15 +7,20 @@ data class RecetaDto(
     val titulo: String,
     val descripcion: String? = null,
     val categoria: String,
-    val porciones: Int,
-    val tiempoMinutos: Int,
+    val porciones: Int? = null,
+    val tiempoMinutos: Int? = null,
     val dificultad: String? = null,
     val ingredientes: String,
     val pasos: String,
-    val productoMartini: String? = null,
+    /** Ids del catálogo de la app (ej. "ariba-choc"). */
+    val productos: List<String>? = emptyList(),
+    /** Nombre de un recurso del APK o camino `/media/…` de ms-recetas; null = sin archivo. */
+    val imagen: String? = null,
+    val video: String? = null,
     val autorNombre: String? = null,
     val autorId: Long? = null,
     val oficial: Boolean = false,
+    val recetaDelDia: Boolean = false,
     val fechaCreacion: String? = null,
     val fechaActualizacion: String? = null
 )
@@ -24,12 +29,20 @@ data class RecetaRequest(
     val titulo: String,
     val descripcion: String,
     val categoria: String,
-    val porciones: Int,
-    val tiempoMinutos: Int,
-    val dificultad: String,
+    val porciones: Int?,
+    val tiempoMinutos: Int?,
+    val dificultad: String?,
     val ingredientes: String,
     val pasos: String,
-    val productoMartini: String
+    val productos: List<String> = emptyList(),
+    val imagen: String? = null,
+    val video: String? = null
+)
+
+/** Respuesta de `POST /api/media`: camino relativo (`/media/<uuid>.<ext>`) y `IMAGEN` o `VIDEO`. */
+data class MediaDto(
+    val url: String,
+    val tipo: String? = null
 )
 
 

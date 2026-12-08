@@ -1,8 +1,8 @@
 package com.example.appmastermartini_grupo9.model
 
-import com.example.appmastermartini_grupo9.TestData
 import com.example.appmastermartini_grupo9.ui.utils.ValidacionesChile
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -10,57 +10,65 @@ import org.junit.Test
 
 class ValidadorRecetaTest {
 
-    private val valido = RecetaFormulario(
-        titulo = "Mousse", porciones = "8", tiempoMinutos = "45", ingredientes = "Ariba", pasos = "Montar"
+    private val valido = BorradorReceta(
+        nombre = "Mousse Ariba", descripcion = "Mousse aireada de chocolate", tiempo = "45'",
+        porciones = "8", ingredientes = "Ariba", pasos = "Montar"
     )
 
     @Test
-    fun `formulario valido no tiene errores`() {
-        assertTrue(ValidadorReceta.validar(valido).isEmpty())
+    fun `borrador valido no tiene error`() {
+        assertNull(ValidadorReceta.validar(valido))
     }
 
     @Test
-    fun `titulo vacio, corto o muy largo es error`() {
-        assertEquals("Ingresa el nombre de la receta", ValidadorReceta.validar(valido.copy(titulo = " "))["titulo"])
-        assertTrue(ValidadorReceta.validar(valido.copy(titulo = "ab")).containsKey("titulo"))
-        assertTrue(ValidadorReceta.validar(valido.copy(titulo = "x".repeat(121))).containsKey("titulo"))
+    fun `nombre corto o muy largo es error`() {
+        assertEquals("Ingresa un nombre descriptivo para la receta.", ValidadorReceta.validar(valido.copy(nombre = " ab ")))
+        assertNotNull(ValidadorReceta.validar(valido.copy(nombre = "x".repeat(121))))
     }
 
     @Test
-    fun `porciones y tiempo deben ser numeros mayores a cero`() {
-        val errores = ValidadorReceta.validar(valido.copy(porciones = "0", tiempoMinutos = "abc"))
-        assertTrue(errores.containsKey("porciones"))
-        assertTrue(errores.containsKey("tiempoMinutos"))
+    fun `descripcion corta es error`() {
+        assertEquals("Agrega una breve descripción de tu receta.", ValidadorReceta.validar(valido.copy(descripcion = "rica")))
+    }
+
+    @Test
+    fun `tiempo y porciones son opcionales pero si vienen deben ser numeros mayores a cero`() {
+        assertNull(ValidadorReceta.validar(valido.copy(tiempo = "", porciones = "")))
+        assertNotNull(ValidadorReceta.validar(valido.copy(tiempo = "un rato")))
+        assertNotNull(ValidadorReceta.validar(valido.copy(porciones = "0")))
     }
 
     @Test
     fun `ingredientes y pasos son obligatorios`() {
-        val errores = ValidadorReceta.validar(valido.copy(ingredientes = "", pasos = "  "))
-        assertEquals(setOf("ingredientes", "pasos"), errores.keys)
+        assertEquals("Indica al menos un ingrediente.", ValidadorReceta.validar(valido.copy(ingredientes = " \n - ")))
+        assertEquals("Describe los pasos de preparación.", ValidadorReceta.validar(valido.copy(pasos = "")))
     }
 
     @Test
-    fun `aRequest convierte textos a numeros y limpia lineas vacias`() {
-        val request = valido.copy(ingredientes = " Ariba \n\n Decor Up ", porciones = " 8 ").aRequest()
+    fun `minutos toma el numero del texto`() {
+        assertEquals(40, ValidadorReceta.minutos("40'"))
+        assertEquals(15, ValidadorReceta.minutos("15 min"))
+        assertNull(ValidadorReceta.minutos("0'"))
+    }
+
+    @Test
+    fun `aRequest convierte textos, limpia lineas y lleva productos, imagen y video`() {
+        val request = valido.copy(ingredientes = " - Ariba \n\n• Decor Up ", porciones = "8", dificultad = "Media")
+            .aRequest(listOf("ariba-choc"), "receta_gelato", "/media/abc.mp4")
         assertEquals(8, request.porciones)
+        assertEquals(45, request.tiempoMinutos)
         assertEquals("Ariba\nDecor Up", request.ingredientes)
+        assertEquals(listOf("ariba-choc"), request.productos)
+        assertEquals("receta_gelato", request.imagen)
+        assertEquals("/media/abc.mp4", request.video)
+        assertEquals("Media", request.dificultad)
     }
 
     @Test
-    fun `desde carga una receta del servidor para editarla`() {
-        val form = RecetaFormulario.desde(TestData.receta(4))
-        assertTrue(form.esEdicion)
-        assertEquals("20", form.porciones)
-        assertEquals("Ariba", form.productoMartini)
-        assertFalse(RecetaFormulario().esEdicion)
-    }
-
-    @Test
-    fun `desde usa valores por defecto si faltan datos opcionales`() {
-        val form = RecetaFormulario.desde(TestData.receta().copy(dificultad = null, productoMartini = null, descripcion = null))
-        assertEquals("Media", form.dificultad)
-        assertEquals("Ariba", form.productoMartini)
-        assertEquals("", form.descripcion)
+    fun `aRequest sin tiempo ni porciones manda null`() {
+        val request = valido.copy(tiempo = "", porciones = "").aRequest(emptyList(), null, null)
+        assertNull(request.tiempoMinutos)
+        assertNull(request.porciones)
     }
 }
 

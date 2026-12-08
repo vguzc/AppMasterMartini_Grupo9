@@ -35,8 +35,9 @@ El flujo de trabajo, las historias de usuario y la distribución de tareas se ge
 
 ## 📱 Módulos y Funcionalidades Principales
 
-### 1. 🌟 Descubre (Mosaico de Recetas & Pins Multimedia)
-* **Mosaico escalonado dinámico (2 columnas):** Convivencia armónica de recetas oficiales verificadas (*Sello ✓ Martini*) y creaciones compartidas por la comunidad.
+### 1. 🌟 Recetas (una sola sección, conectada a `ms-recetas`)
+* **Todas las recetas vienen del microservicio `ms-recetas`** (15 recetas semilla, incluidas las de Don Saco Roto con su video): oficiales verificadas (*Sello ✓ Martini*) y creaciones de la comunidad en el mismo mosaico, con estados de carga, error con **"Reintentar"** y lista vacía.
+* **Publicar, editar y eliminar desde la app:** "Añadir receta" abre el formulario *Subir receta*; la foto y el video elegidos se suben primero a `POST /api/media` (con el paso en curso: *Subiendo foto…*, *Subiendo video…*) y luego se crea la receta. Un **cliente** publica como comunidad y un **chef o admin** como oficial (lo decide el servidor). Editar (mismo formulario, precargado) y eliminar aparecen en el detalle solo para el autor o un admin; si el servidor responde 403, se muestra su mensaje. Un invitado solo lee.
 * **Reproductor de Video Integrado:** Integración con **AndroidX Media3 (ExoPlayer)** para recetas con formato audiovisual HD (como las recetas del creador invitado *Don Saco Roto*), con soporte táctil de play/pausa, silenciador flotante y pausa automática vinculada al ciclo de vida del dispositivo (`ON_PAUSE`).
 * **Filtros por categoría técnica:** Chocolatería, Pastelería, Bollería, Gelato y Salados, junto con búsqueda reactiva en tiempo real por título, autor o ingredientes.
 
@@ -82,10 +83,9 @@ El flujo de trabajo, las historias de usuario y la distribución de tareas se ge
 * **Retroalimentación visual accesible:** Campos con iluminación en tono de alerta suave (`#FFF6F6`), bordes en color de error del sistema y mensajes descriptivos bajo el campo afectado.
 * Opciones de recuperación de contraseña simulada y acceso rápido con perfiles sociales.
 
-### 8. ☁️ Recetario Martini (Microservicio propio `ms-recetas`)
-* **CRUD completo contra el backend Spring Boot:** listar (GET), filtrar por categoría (GET `?categoria=`), publicar (POST), editar (PUT) y eliminar (DELETE) recetas técnicas.
-* Formulario validado en el `RecetasRemotasViewModel` (mismas reglas que el backend con `@Valid`): nombre, porciones, tiempo, ingredientes y pasos obligatorios.
-* Estados de carga, error ("Reintentar") y lista vacía; confirmación antes de eliminar.
+### 8. ☁️ Recetas en el microservicio propio `ms-recetas`
+* **CRUD completo contra el backend Spring Boot** desde la sección Recetas (módulo 1): listar (GET), publicar (POST), editar (PUT), eliminar (DELETE) y subir fotos y videos (`POST /api/media`, multipart).
+* Formulario validado en `model/RecetaFormulario.kt` (`ValidadorReceta`, mismas reglas que el backend con `@Valid`) antes de llamar al servidor; confirmación antes de eliminar.
 
 ### 9. 🌍 Postres del Mundo (API externa TheMealDB)
 * Consumo de la API pública **TheMealDB** con Retrofit: grilla de postres internacionales con imagen (Coil), buscador y detalle con instrucciones.
@@ -98,7 +98,7 @@ El flujo de trabajo, las historias de usuario y la distribución de tareas se ge
 * **Recuperar contraseña** desde *¿Olvidaste tu contraseña?* en el login: se pide el correo, ms-usuarios genera un **código de 6 dígitos válido por 15 minutos** y luego se ingresa el código con la nueva clave. Como no hay servidor de correo, **el código se imprime en la consola de ms-usuarios** (línea `[RECUPERACION] Código para ...`).
 
 ### 📸 Capturas (APK release firmado en emulador, conectado a los microservicios)
-| Home | Recetario (POST → 201) | Postres del mundo (API externa) |
+| Home | Recetario (POST → 201, captura de la EP4) | Postres del mundo (API externa) |
 |---|---|---|
 | <img src="docs/capturas/app-home.png" width="230"> | <img src="docs/capturas/app-recetario-post.png" width="230"> | <img src="docs/capturas/app-postres-api-externa.png" width="230"> |
 
@@ -130,15 +130,17 @@ app/src/main/java/com/example/appmastermartini_grupo9/
 │       ├── RetrofitClient.kt      # ApiConfig (URLs) + una instancia de Retrofit por servidor
 │       ├── ApiServices.kt         # Interfaces Retrofit: UsuarioApiService, RecetaApiService, PostresApiService
 │       └── dto/Dtos.kt            # Clases que representan el JSON (request / response / error)
-├── model/                         # Modelos de UI + RecetaFormulario, ValidadorReceta y Rol (permisos por rol)
+├── model/                         # Modelos de UI + ValidadorReceta, ArchivoParaSubir y Rol (permisos por rol)
 ├── navigation/                    # Rutas tipadas (Screen) y eventos de navegación
 ├── repository/
 │   ├── LlamadaSegura.kt           # Convierte Response HTTP -> Result (éxito / error legible)
-│   ├── RecetaRepository.kt        # ms-recetas
+│   ├── RecetaRepository.kt        # ms-recetas (RecetaRepositoryRemoto: CRUD + subida multipart a /api/media)
+│   ├── RecetaMapper.kt            # RecetaDto -> RecetaOficial (recurso del APK o URL /media con el host)
+│   ├── LectorArchivos.kt          # Foto/video elegido (content://) -> ArchivoParaSubir
 │   ├── UsuarioRepository.kt       # ms-usuarios
 │   ├── PostresRepository.kt       # API externa TheMealDB
 │   ├── ProductRepository.kt       # Catálogo local de productos
-│   ├── RecetasDescubreRepository.kt, ComunidadRepository.kt, ColeccionesRepository.kt
+│   ├── ComunidadRepository.kt, ColeccionesRepository.kt
 │   │                              # Datos iniciales en memoria (implementaciones ...Local)
 │   └── CursoRepository.kt         # ms-cursos (CursoRepositoryRemoto + CursoMapper: DTO -> modelo)
 ├── ui/
@@ -149,7 +151,7 @@ app/src/main/java/com/example/appmastermartini_grupo9/
 │       └── CertificadoPdf.kt      # PDF del certificado (PdfDocument) y compartir vía FileProvider
 └── viewmodel/
     ├── MainViewModel.kt           # Navegación, sesión/cuenta local y catálogo de productos
-    ├── RecetasDescubreViewModel.kt# Recetas de Descubre y borrador de "+ Crear receta"
+    ├── RecetasDescubreViewModel.kt# Recetas (ms-recetas): carga, publicar con foto/video, editar, eliminar
     ├── ColeccionesViewModel.kt    # Recetas guardadas y carpetas
     ├── ComunidadViewModel.kt      # Foro: publicaciones, likes, comentarios e hilos de recetas
     ├── ConfiguracionViewModel.kt  # Preferencias, notificaciones y privacidad
@@ -157,7 +159,6 @@ app/src/main/java/com/example/appmastermartini_grupo9/
     ├── CursosViewModel.kt         # Cursos (ms-cursos): catálogo, inscripción, progreso, quiz final, certificados, membresía Pro
     ├── AuthViewModel.kt           # Login / registro / cuenta (ms-usuarios)
     ├── RecuperarClaveViewModel.kt # Recuperar contraseña con código de 6 dígitos (ms-usuarios)
-    ├── RecetasRemotasViewModel.kt # CRUD de recetas (ms-recetas)
     ├── PostresViewModel.kt        # API externa
     └── EstadoViewModel.kt, UsuarioViewModel.kt, PerfilViewModel.kt
 
@@ -237,13 +238,14 @@ Guarda el catálogo de cursos (7 cursos en 2–3 módulos cada uno, 38 lecciones
 
 ## 🧪 Pruebas Unitarias (JUnit 4 + MockK + kotlinx-coroutines-test)
 
-**235 pruebas · 94,9% de cobertura de líneas en la lógica** (paquetes `viewmodel`, `repository`, `model`, `ui/utils`; 98,6% sin `CertificadoPdf.kt`, que usa `PdfDocument` de Android y no corre en la JVM; `viewmodel` sola: 98,8%) **y 89% en la persistencia local** (paquete `data`, sin `data/remote`).
+**274 pruebas** (M23) **· 94,9% de cobertura de líneas en la lógica** (medida con 235 pruebas, antes de M19–M23; se vuelve a medir en el cierre) (paquetes `viewmodel`, `repository`, `model`, `ui/utils`; 98,6% sin `CertificadoPdf.kt`, que usa `PdfDocument` de Android y no corre en la JVM; `viewmodel` sola: 98,8%) **y 89% en la persistencia local** (paquete `data`, sin `data/remote`).
 
 | Archivo | Qué prueba | Qué se mockea |
 |---|---|---|
-| `RecetaRepositoryTest` | 200/201/204, cabecera `X-Usuario-Id` en crear/editar/eliminar, errores 400/403/404/500 y sin conexión | `RecetaApiService` (Retrofit) con MockK |
+| `RecetaRepositoryTest` | 200/201/204, cabecera `X-Usuario-Id` en crear/editar/eliminar, subida multipart (campo `archivo`, tipo, contenido) y 415, errores 400/403/404/500 y sin conexión | `RecetaApiService` (Retrofit) con MockK |
+| `RecetaMapperTest` | `RecetaDto` → `RecetaOficial`: recurso del APK, camino `/media` a URL completa, oficial, propia (`autorId`), datos opcionales | — |
 | `UsuarioYPostresRepositoryTest` | Login 401 (y con `rol`), registro 409, listar usuarios y cambio de rol 200/403 con la cabecera `X-Usuario-Id`, recuperar clave 202 y restablecer 200/400, `meals: null` de TheMealDB | `UsuarioApiService`, `PostresApiService` |
-| `RecetasRemotasViewModelTest` | Cargar, filtrar, validar, POST vs PUT, eliminar, permisos por rol y autor (sin llamar al servidor si no corresponde), 403 como mensaje | `RecetaRepository` |
+| `RecetasDescubreViewModelTest` | Carga, error y reintentar, vacío, recetas propias; publicar subiendo foto y video (y si falla la subida), portada del APK, editar conservando o quitando archivos, eliminar con y sin permiso, 403 como mensaje | `RecetaRepository`, `LectorArchivos` |
 | `AuthYPostresViewModelTest` | Login, registro (con región, comuna y dirección), PUT/DELETE de cuenta, búsqueda de postres | `UsuarioRepository`, `PostresRepository` |
 | `AdministracionViewModelTest` | Panel de roles: listar, cambio de rol con éxito y con 403, sin conexión, no llama al servidor si no es admin | `UsuarioRepository` |
 | `RolTest` | Permisos de los 4 roles, eliminar receta propia/ajena/oficial, conversión del texto del servidor | — |
@@ -254,7 +256,7 @@ Guarda el catálogo de cursos (7 cursos en 2–3 módulos cada uno, 38 lecciones
 | `CertificadoTest` | Fecha en español, horas en singular/plural y nombre seguro del PDF | — |
 | `QuizYContenidoTest` | `ValidadorQuiz` y el formato del texto de las lecciones (títulos, viñetas, pasos) | — |
 | `MainViewModelTest` | Navegación (eventos para la Activity), sesión, invitado, registro, edición y eliminación de cuenta, autor de comentarios | — |
-| `RecetasDescubreViewModelTest`, `ColeccionesViewModelTest`, `ComunidadViewModelTest`, `ConfiguracionViewModelTest` | Publicar receta desde el borrador, recetas propias; guardadas y carpetas; likes, comentarios, hilos de recetas y publicar en el foro; preferencias | `RecetasDescubreRepository`, `ColeccionesRepository`, `ComunidadRepository` |
+| `ColeccionesViewModelTest`, `ComunidadViewModelTest`, `ConfiguracionViewModelTest` | Guardadas y carpetas; likes, comentarios, hilos de recetas y publicar en el foro; preferencias | `ColeccionesRepository`, `ComunidadRepository` |
 | `UsuarioYPerfilViewModelTest` | Formulario de registro local y foto de perfil | — |
 | `RecuperarClaveViewModelTest` | Recuperar contraseña: pedir código (éxito, correo inválido, sin conexión), restablecer (éxito, código inválido, datos inválidos), reenviar y cambiar correo | `UsuarioRepository` |
 | `ValidadorAuthTest` | Validaciones de login, registro (falta región, falta comuna, comuna de otra región) y recuperación de contraseña | — |
@@ -362,7 +364,7 @@ mvn spring-boot:run          # http://localhost:8083
 1. `git clone https://github.com/vguzc/AppMasterMartini_Grupo9.git` y abrir la carpeta en Android Studio (**File > Open**).
 2. Sincronizar Gradle y presionar **Run 'app'** (`Shift + F10`) con el emulador seleccionado.
 3. **Emulador:** no hay que cambiar nada (`10.0.2.2` = localhost del PC). **Celular físico:** cambiar `ApiConfig.HOST` en `data/remote/RetrofitClient.kt` por la IP del PC (`ipconfig`).
-4. Iniciar sesión con el usuario de prueba o crear una cuenta → Home → **Recetario Martini** (CRUD) y **Postres del mundo** (API externa).
+4. Iniciar sesión con el usuario de prueba o crear una cuenta → Home → **Recetas** (CRUD contra ms-recetas, con fotos y videos) y **Postres del mundo** (API externa).
 5. **Android 17 (API 37):** al abrir la app aparece el permiso *"dispositivos cercanos / red local"* → **Permitir**. Android 17 bloquea las conexiones a la red local (donde corren los microservicios) si no se concede `ACCESS_LOCAL_NETWORK`. En Android 16 o anterior no aparece.
 
 ### 3. Pruebas y APK
