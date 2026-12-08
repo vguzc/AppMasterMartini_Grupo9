@@ -62,6 +62,7 @@ class EditorCursoViewModelTest {
         repository = mockk()
         coEvery { repository.obtenerCurso(8) } returns Result.success(cursoDelChef)
         coEvery { repository.obtenerCurso(2) } returns Result.success(cursoSemilla)
+        coEvery { repository.obtenerPreguntas(any(), any()) } returns Result.success(emptyList())
     }
 
     private fun crearViewModel(usuarioId: Long? = CHEF, rol: Rol = Rol.CHEF) =

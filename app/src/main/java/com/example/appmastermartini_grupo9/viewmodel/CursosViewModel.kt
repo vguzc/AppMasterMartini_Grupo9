@@ -119,6 +119,22 @@ class CursosViewModel(
         }
     }
 
+    /**
+     * Un curso sin quiz termina al completar la última lección (M25): la respuesta no trae el certificado,
+     * así que se recargan y se muestra la felicitación con el de ese curso.
+     */
+    private fun mostrarCertificadoNuevo(cursoId: Int) {
+        val usuarioId = _uiState.value.usuarioId ?: return
+        viewModelScope.launch {
+            repository.obtenerCertificados(usuarioId).onSuccess { lista ->
+                if (_uiState.value.usuarioId != usuarioId) return@onSuccess
+                _uiState.update {
+                    it.copy(certificados = lista, certificadoNuevo = lista.firstOrNull { c -> c.cursoId == cursoId } ?: it.certificadoNuevo)
+                }
+            }
+        }
+    }
+
     private fun cargarInscripciones(usuarioId: Long) {
         viewModelScope.launch {
             repository.obtenerInscripciones(usuarioId)
@@ -148,10 +164,11 @@ class CursosViewModel(
             escritura.withLock {
                 val inscripcion = asegurarInscripcion(cursoId, usuarioId) ?: return@withLock
                 if (leccionId in inscripcion.leccionesCompletadas) return@withLock
-                repository.completarLeccion(inscripcion.id, leccionId)
+                // El nombre va al certificado si con esta lección termina un curso sin quiz (M25).
+                repository.completarLeccion(inscripcion.id, leccionId, _uiState.value.nombreUsuario)
                     .onSuccess { actualizada ->
                         actualizarInscripciones(_uiState.value.inscripciones + (cursoId to actualizada))
-                        if (actualizada.terminada && !inscripcion.terminada) cargarCertificados()
+                        if (actualizada.terminada && !inscripcion.terminada) mostrarCertificadoNuevo(cursoId)
                         val aviso = when {
                             actualizada.terminada && !inscripcion.terminada -> MENSAJE_CURSO_TERMINADO
                             actualizada.quizDisponible && !inscripcion.quizDisponible -> MENSAJE_QUIZ_DISPONIBLE

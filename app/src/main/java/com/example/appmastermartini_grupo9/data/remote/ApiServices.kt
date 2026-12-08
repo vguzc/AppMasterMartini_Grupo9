@@ -10,6 +10,8 @@ import com.example.appmastermartini_grupo9.data.remote.dto.LoginRequest
 import com.example.appmastermartini_grupo9.data.remote.dto.MediaDto
 import com.example.appmastermartini_grupo9.data.remote.dto.MensajeDto
 import com.example.appmastermartini_grupo9.data.remote.dto.PostresResponse
+import com.example.appmastermartini_grupo9.data.remote.dto.PreguntaEditorDto
+import com.example.appmastermartini_grupo9.data.remote.dto.PreguntasRequest
 import com.example.appmastermartini_grupo9.data.remote.dto.QuizRequest
 import com.example.appmastermartini_grupo9.data.remote.dto.RecetaDto
 import com.example.appmastermartini_grupo9.data.remote.dto.RecetaRequest
@@ -139,6 +141,21 @@ interface CursoApiService {
         @Header("X-Usuario-Id") usuarioId: Long
     ): Response<MediaDto>
 
+    /** Quiz con las respuestas correctas, para el editor (M25): solo el autor o un ADMIN. */
+    @GET("api/cursos/{id}/preguntas")
+    suspend fun preguntas(
+        @Path("id") id: Long,
+        @Header("X-Usuario-Id") usuarioId: Long
+    ): Response<List<PreguntaEditorDto>>
+
+    /** Reemplaza el quiz completo (M25); mismos permisos que editar el curso. */
+    @PUT("api/cursos/{id}/preguntas")
+    suspend fun reemplazarPreguntas(
+        @Path("id") id: Long,
+        @Body request: PreguntasRequest,
+        @Header("X-Usuario-Id") usuarioId: Long
+    ): Response<List<PreguntaEditorDto>>
+
     @POST("api/cursos/{id}/inscripciones")
     suspend fun inscribir(@Path("id") cursoId: Long, @Body request: InscripcionRequest): Response<InscripcionDto>
 
@@ -146,7 +163,12 @@ interface CursoApiService {
     suspend fun inscripcionesDeUsuario(@Query("usuarioId") usuarioId: Long): Response<List<InscripcionDto>>
 
     @PUT("api/inscripciones/{id}/lecciones/{leccionId}")
-    suspend fun completarLeccion(@Path("id") inscripcionId: Long, @Path("leccionId") leccionId: Long): Response<InscripcionDto>
+    suspend fun completarLeccion(
+        @Path("id") inscripcionId: Long,
+        @Path("leccionId") leccionId: Long,
+        /** Para el certificado si con esta lección termina un curso sin quiz (M25). */
+        @Query("usuarioNombre") usuarioNombre: String? = null
+    ): Response<InscripcionDto>
 
     @POST("api/inscripciones/{id}/quiz")
     suspend fun enviarQuiz(@Path("id") inscripcionId: Long, @Body request: QuizRequest): Response<ResultadoQuizDto>

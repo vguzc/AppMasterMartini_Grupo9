@@ -683,6 +683,12 @@ private fun DetalleCurso(
 
         if (curso.preguntas.isNotEmpty()) {
             TarjetaQuiz(curso, tieneAcceso, inscripcion, onRendirQuiz)
+        } else {
+            Text(
+                "Este curso no tiene quiz final: lo terminas, con certificado, al completar todas las lecciones.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 

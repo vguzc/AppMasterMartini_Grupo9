@@ -52,6 +52,10 @@ data class BorradorCurso(
     /** Portada guardada en el servidor (recurso o `/media/…`); se conserva si no se elige otra. */
     val portadaActual: String? = null,
     val modulos: List<BorradorModulo> = emptyList(),
+    /** Quiz final (M25), en el orden de la pantalla. Vacío = el curso termina al completar las lecciones. */
+    val preguntas: List<BorradorPregunta> = emptyList(),
+    /** El curso ya tenía preguntas en el servidor al abrirlo (el quiz se puede cambiar, no quitar). */
+    val teniaQuiz: Boolean = false,
     /** Id del curso que se edita; null = curso nuevo. */
     val idEdicion: Int? = null
 ) {

@@ -5,6 +5,8 @@ import com.example.appmastermartini_grupo9.data.remote.RetrofitClient
 import com.example.appmastermartini_grupo9.data.remote.dto.CursoDto
 import com.example.appmastermartini_grupo9.data.remote.dto.CursoRequest
 import com.example.appmastermartini_grupo9.data.remote.dto.InscripcionRequest
+import com.example.appmastermartini_grupo9.data.remote.dto.PreguntaEditorDto
+import com.example.appmastermartini_grupo9.data.remote.dto.PreguntasRequest
 import com.example.appmastermartini_grupo9.data.remote.dto.QuizRequest
 import com.example.appmastermartini_grupo9.model.ArchivoParaSubir
 import com.example.appmastermartini_grupo9.model.Certificado
@@ -25,8 +27,8 @@ class CursoRepositoryRemoto(
     override suspend fun inscribir(cursoId: Int, usuarioId: Long): Result<InscripcionCurso> =
         llamadaSegura { api.inscribir(cursoId.toLong(), InscripcionRequest(usuarioId)) }.map { it.aInscripcion() }
 
-    override suspend fun completarLeccion(inscripcionId: Long, leccionId: Int): Result<InscripcionCurso> =
-        llamadaSegura { api.completarLeccion(inscripcionId, leccionId.toLong()) }.map { it.aInscripcion() }
+    override suspend fun completarLeccion(inscripcionId: Long, leccionId: Int, usuarioNombre: String?): Result<InscripcionCurso> =
+        llamadaSegura { api.completarLeccion(inscripcionId, leccionId.toLong(), usuarioNombre) }.map { it.aInscripcion() }
 
     override suspend fun enviarQuiz(inscripcionId: Long, respuestas: List<Int>, usuarioNombre: String?): Result<ResultadoQuiz> =
         llamadaSegura { api.enviarQuiz(inscripcionId, QuizRequest(respuestas, usuarioNombre)) }.map { it.aResultado() }
@@ -45,6 +47,12 @@ class CursoRepositoryRemoto(
 
     override suspend fun eliminarCurso(id: Int, usuarioId: Long): Result<Unit> =
         llamadaSinCuerpo { api.eliminar(id.toLong(), usuarioId) }
+
+    override suspend fun obtenerPreguntas(cursoId: Int, usuarioId: Long): Result<List<PreguntaEditorDto>> =
+        llamadaSegura { api.preguntas(cursoId.toLong(), usuarioId) }
+
+    override suspend fun guardarPreguntas(cursoId: Int, request: PreguntasRequest, usuarioId: Long): Result<List<PreguntaEditorDto>> =
+        llamadaSegura { api.reemplazarPreguntas(cursoId.toLong(), request, usuarioId) }
 
     /** Misma parte multipart que ms-recetas (campo `archivo`, con el `Content-Type` del archivo). */
     override suspend fun subirArchivo(archivo: ArchivoParaSubir, usuarioId: Long): Result<String> =
