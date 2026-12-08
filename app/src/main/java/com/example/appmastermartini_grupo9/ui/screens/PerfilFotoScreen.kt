@@ -176,7 +176,7 @@ private data class PinUsuarioItem(
     val textoAccion: String,
     val eliminaReceta: Boolean = false,
     val imagenRes: Int,
-    val imagenUri: Uri? = null,
+    val imagenModelo: Any? = null,
     val onOpen: () -> Unit,
     val onRemoveOrUnbookmark: (() -> Unit)? = null
 )
@@ -222,8 +222,7 @@ fun PerfilFotoScreen(
     val carpetasUsuario = estadoColecciones.carpetas
     val publicaciones = comunidadViewModel.uiState.collectAsState().value.publicaciones
     val eliminarMiReceta: (Int) -> Unit = { recetaId ->
-        recetasViewModel.eliminarMiReceta(recetaId)
-        coleccionesViewModel.olvidarReceta(recetaId)
+        recetasViewModel.eliminarReceta(recetaId) { coleccionesViewModel.olvidarReceta(recetaId) }
     }
     val estadoCursos by cursosViewModel.uiState.collectAsState()
     var mostrarCertificados by rememberSaveable { mutableStateOf(false) }
@@ -312,7 +311,7 @@ fun PerfilFotoScreen(
             textoAccion = if (rec.esPropiaUsuario) "Eliminar receta" else "Quitar de guardadas",
             eliminaReceta = rec.esPropiaUsuario,
             imagenRes = rec.imagenRes,
-            imagenUri = rec.imagenUri,
+            imagenModelo = rec.imagenUrl,
             onOpen = { mainViewModel.navigateTo(Screen.RecetaDetalle(rec.id)) },
             onRemoveOrUnbookmark = {
                 if (rec.esPropiaUsuario) {
@@ -333,7 +332,7 @@ fun PerfilFotoScreen(
             textoAccion = "Eliminar receta",
             eliminaReceta = true,
             imagenRes = rec.imagenRes,
-            imagenUri = rec.imagenUri,
+            imagenModelo = rec.imagenUrl,
             onOpen = { mainViewModel.navigateTo(Screen.RecetaDetalle(rec.id)) },
             onRemoveOrUnbookmark = { eliminarMiReceta(rec.id) }
         )
@@ -347,7 +346,7 @@ fun PerfilFotoScreen(
             tiempo = rec.tiempo,
             textoAccion = "Quitar de guardadas",
             imagenRes = rec.imagenRes,
-            imagenUri = rec.imagenUri,
+            imagenModelo = rec.imagenUrl,
             onOpen = { mainViewModel.navigateTo(Screen.RecetaDetalle(rec.id)) },
             onRemoveOrUnbookmark = { coleccionesViewModel.toggleGuardarReceta(rec.id) }
         )
@@ -428,9 +427,9 @@ fun PerfilFotoScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            if (rec.imagenUri != null) {
+                            if (rec.imagenUrl != null) {
                                 AsyncImage(
-                                    model = rec.imagenUri,
+                                    model = rec.imagenUrl,
                                     contentDescription = null,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
@@ -706,9 +705,9 @@ fun PerfilFotoScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    if (rec.imagenUri != null) {
+                                    if (rec.imagenUrl != null) {
                                         AsyncImage(
-                                            model = rec.imagenUri,
+                                            model = rec.imagenUrl,
                                             contentDescription = null,
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier
@@ -761,7 +760,7 @@ fun PerfilFotoScreen(
                     tiempo = rec.tiempo,
                     textoAccion = "Quitar de la carpeta",
                     imagenRes = rec.imagenRes,
-                    imagenUri = rec.imagenUri,
+                    imagenModelo = rec.imagenUrl,
                     onOpen = { mainViewModel.navigateTo(Screen.RecetaDetalle(rec.id)) },
                     onRemoveOrUnbookmark = {
                         coleccionesViewModel.toggleRecetaEnCarpeta(carpetaActual.id, rec.id)
@@ -1424,7 +1423,7 @@ private fun ListaRecetasPerfil(pines: List<PinUsuarioItem>) {
                     titulo = pin.titulo,
                     detalle = listOf(pin.categoria, pin.tiempo).filter { it.isNotBlank() }.joinToString(" · "),
                     imagenRes = pin.imagenRes,
-                    imagenUri = pin.imagenUri,
+                    imagenModelo = pin.imagenModelo,
                     onClick = pin.onOpen,
                     modifier = Modifier.fillMaxWidth().aspectRatio(1.5f),
                     acciones = {

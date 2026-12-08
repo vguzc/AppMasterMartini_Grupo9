@@ -11,8 +11,6 @@ sealed class Screen(val route: String) {
     data object CrearReceta : Screen("crear_receta_page")
     data object Cursos : Screen("cursos_page")
 
-    data object RecetarioNube : Screen("recetario_nube_page")
-    data object RecetaForm : Screen("receta_form_page")
     data object PostresMundo : Screen("postres_mundo_page")
 
     data object Comunidad : Screen("comunidad_page")

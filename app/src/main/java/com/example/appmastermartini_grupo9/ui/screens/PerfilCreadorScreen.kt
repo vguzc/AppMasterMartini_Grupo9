@@ -312,9 +312,9 @@ private fun CreatorPinCard(
             .height(cardHeight)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            if (receta.imagenUri != null) {
+            if (receta.imagenUrl != null) {
                 AsyncImage(
-                    model = receta.imagenUri,
+                    model = receta.imagenUrl,
                     contentDescription = receta.titulo,
                     contentScale = ContentScale.Crop,
                     placeholder = painterResource(id = receta.imagenRes),
@@ -344,7 +344,7 @@ private fun CreatorPinCard(
                     )
             )
 
-            if (receta.videoRes != 0 || receta.videoUri != null) {
+            if (receta.videoRes != 0 || receta.videoUrl != null) {
                 Surface(
                     shape = CircleShape,
                     color = Color.Black.copy(alpha = 0.55f),

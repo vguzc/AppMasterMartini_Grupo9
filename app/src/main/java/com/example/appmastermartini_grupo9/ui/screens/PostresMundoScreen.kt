@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.example.appmastermartini_grupo9.ui.components.EstadoError
 import com.example.appmastermartini_grupo9.data.remote.dto.PostreDto
 import com.example.appmastermartini_grupo9.ui.theme.MartiniGreen
 import com.example.appmastermartini_grupo9.viewmodel.PostresViewModel

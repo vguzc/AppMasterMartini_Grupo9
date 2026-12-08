@@ -6,6 +6,7 @@ import com.example.appmastermartini_grupo9.data.remote.dto.CursoDto
 import com.example.appmastermartini_grupo9.data.remote.dto.InscripcionDto
 import com.example.appmastermartini_grupo9.data.remote.dto.InscripcionRequest
 import com.example.appmastermartini_grupo9.data.remote.dto.LoginRequest
+import com.example.appmastermartini_grupo9.data.remote.dto.MediaDto
 import com.example.appmastermartini_grupo9.data.remote.dto.MensajeDto
 import com.example.appmastermartini_grupo9.data.remote.dto.PostresResponse
 import com.example.appmastermartini_grupo9.data.remote.dto.QuizRequest
@@ -16,13 +17,16 @@ import com.example.appmastermartini_grupo9.data.remote.dto.RestablecerClaveReque
 import com.example.appmastermartini_grupo9.data.remote.dto.ResultadoQuizDto
 import com.example.appmastermartini_grupo9.data.remote.dto.UsuarioDto
 import com.example.appmastermartini_grupo9.data.remote.dto.UsuarioRequest
+import okhttp3.MultipartBody
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
+import retrofit2.http.Multipart
 import retrofit2.http.POST
 import retrofit2.http.PUT
+import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -86,6 +90,14 @@ interface RecetaApiService {
         @Path("id") id: Long,
         @Header("X-Usuario-Id") usuarioId: Long
     ): Response<Unit>
+
+    /** Sube una foto o video (campo `archivo`); responde el camino `/media/…` (M20). */
+    @Multipart
+    @POST("api/media")
+    suspend fun subirMedia(
+        @Part archivo: MultipartBody.Part,
+        @Header("X-Usuario-Id") usuarioId: Long
+    ): Response<MediaDto>
 }
 
 interface CursoApiService {

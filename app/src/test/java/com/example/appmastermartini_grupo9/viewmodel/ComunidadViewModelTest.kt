@@ -3,7 +3,7 @@ package com.example.appmastermartini_grupo9.viewmodel
 import com.example.appmastermartini_grupo9.model.Rol
 import com.example.appmastermartini_grupo9.repository.ComunidadRepository
 import com.example.appmastermartini_grupo9.repository.ComunidadRepositoryLocal
-import com.example.appmastermartini_grupo9.repository.RecetasDescubreRepositoryLocal
+import com.example.appmastermartini_grupo9.TestData
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
@@ -16,7 +16,7 @@ import org.junit.Test
 class ComunidadViewModelTest {
 
     private val viewModel = ComunidadViewModel()
-    private val recetas = RecetasDescubreRepositoryLocal().obtenerRecetasIniciales()
+    private val recetas = (100..112).map { TestData.recetaOficial(it) }
 
     private fun estado() = viewModel.uiState.value
 

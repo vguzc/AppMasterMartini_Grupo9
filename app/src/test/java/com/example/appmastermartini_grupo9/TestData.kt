@@ -8,6 +8,7 @@ import com.example.appmastermartini_grupo9.data.remote.dto.PreguntaDto
 import com.example.appmastermartini_grupo9.data.remote.dto.PostreDto
 import com.example.appmastermartini_grupo9.data.remote.dto.RecetaDto
 import com.example.appmastermartini_grupo9.data.remote.dto.UsuarioDto
+import com.example.appmastermartini_grupo9.repository.aRecetaOficial
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import retrofit2.Response
@@ -19,7 +20,10 @@ object TestData {
         titulo: String = "Bombones Ariba",
         categoria: String = "Chocolatería",
         autorId: Long? = null,
-        oficial: Boolean = false
+        oficial: Boolean = false,
+        imagen: String? = null,
+        video: String? = null,
+        productos: List<String> = listOf("ariba-choc")
     ) = RecetaDto(
         id = id,
         titulo = titulo,
@@ -30,11 +34,17 @@ object TestData {
         dificultad = "Avanzada",
         ingredientes = "500 g Ariba 72%\n200 ml Decor Up",
         pasos = "Temperar\nModelar",
-        productoMartini = "Ariba",
+        productos = productos,
+        imagen = imagen,
+        video = video,
         autorNombre = "Chef Demo",
         autorId = autorId,
-        oficial = oficial
+        oficial = oficial,
+        fechaCreacion = "2026-12-07T10:15:00"
     )
+
+    fun recetaOficial(id: Int = 1, titulo: String = "Receta $id") =
+        receta(id.toLong(), titulo, oficial = true).aRecetaOficial(usuarioId = null)
 
     fun usuario(id: Long = 7, rol: String? = "CLIENTE") = UsuarioDto(
         id = id,

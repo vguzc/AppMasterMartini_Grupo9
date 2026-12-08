@@ -7,6 +7,13 @@ import com.example.appmastermartini_grupo9.data.remote.dto.RecetaRequest
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import io.mockk.slot
+import okhttp3.MultipartBody
+import okio.Buffer
+import java.io.ByteArrayInputStream
+import com.example.appmastermartini_grupo9.data.remote.dto.MediaDto
+import com.example.appmastermartini_grupo9.model.ArchivoParaSubir
+import org.junit.Assert.assertArrayEquals
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -23,7 +30,7 @@ class RecetaRepositoryTest {
     private val request = RecetaRequest(
         titulo = "Croissant Maxime", descripcion = "", categoria = "Bollería", porciones = 12,
         tiempoMinutos = 240, dificultad = "Avanzada", ingredientes = "Harina", pasos = "Laminar",
-        productoMartini = "Maxime"
+        productos = listOf("maxime-butter"), imagen = "/media/a.jpg", video = null
     )
 
     @Before
@@ -133,6 +140,39 @@ class RecetaRepositoryTest {
         coEvery { api.eliminar(any(), any()) } throws IOException()
 
         assertEquals(MENSAJE_SIN_CONEXION, repository.eliminarReceta(1, 4).exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun `subirArchivo manda la parte archivo con su tipo y la cabecera, y devuelve el camino`() = runTest {
+        val parte = slot<MultipartBody.Part>()
+        coEvery { api.subirMedia(capture(parte), 7) } returns
+            Response.success(201, MediaDto(url = "/media/abc-123.mp4", tipo = "VIDEO"))
+        val contenido = byteArrayOf(1, 2, 3, 4)
+        val archivo = ArchivoParaSubir("clip.mp4", "video/mp4", contenido.size.toLong()) {
+            ByteArrayInputStream(contenido)
+        }
+
+        val resultado = repository.subirArchivo(archivo, 7)
+
+        assertEquals("/media/abc-123.mp4", resultado.getOrNull())
+        coVerify(exactly = 1) { api.subirMedia(any(), 7) }
+        val disposicion = parte.captured.headers?.get("Content-Disposition").orEmpty()
+        assertTrue(disposicion.contains("name=\"archivo\""))
+        assertTrue(disposicion.contains("filename=\"clip.mp4\""))
+        assertEquals("video/mp4", parte.captured.body.contentType().toString())
+        assertEquals(4L, parte.captured.body.contentLength())
+        val enviado = Buffer().also { parte.captured.body.writeTo(it) }.readByteArray()
+        assertArrayEquals(contenido, enviado)
+    }
+
+    @Test
+    fun `subirArchivo con tipo no permitido devuelve el mensaje del 415`() = runTest {
+        coEvery { api.subirMedia(any(), any()) } returns TestData.errorHttp(
+            415, """{"status":415,"mensaje":"Tipo de archivo no permitido: image/gif"}"""
+        )
+        val archivo = ArchivoParaSubir("a.gif", "image/gif") { ByteArrayInputStream(ByteArray(1)) }
+
+        assertEquals("Tipo de archivo no permitido: image/gif", repository.subirArchivo(archivo, 7).exceptionOrNull()?.message)
     }
 
     @Test

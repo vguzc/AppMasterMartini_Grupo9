@@ -1,6 +1,5 @@
 package com.example.appmastermartini_grupo9.ui.screens
 
-import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -29,13 +28,13 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
-import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +57,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import com.example.appmastermartini_grupo9.ui.components.EstadoError
 import com.example.appmastermartini_grupo9.model.RecetaOficial
 import com.example.appmastermartini_grupo9.navigation.Screen
 import com.example.appmastermartini_grupo9.ui.components.MartiniTopHeader
@@ -74,7 +74,8 @@ fun HomeScreen(
 ) {
     val recetas = recetasViewModel.uiState.collectAsState().value.recetas
     val guardadasIds = coleccionesViewModel.uiState.collectAsState().value.recetasGuardadasIds
-    val destacada = recetas.firstOrNull { it.esOficialMartini } ?: recetas.firstOrNull()
+    val destacada = recetas.firstOrNull { it.esRecetaDelDia }
+        ?: recetas.firstOrNull { it.esOficialMartini } ?: recetas.firstOrNull()
     val abrirRecetas = { viewModel.navigateBottomTab(Screen.Recetas) }
 
     Box(
@@ -114,20 +115,12 @@ fun HomeScreen(
                     modifier = Modifier.weight(1f)
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AccesoDescubre(
-                    label = "Recetario Martini",
-                    icon = Icons.Default.CloudSync,
-                    onClick = { viewModel.navigateTo(Screen.RecetarioNube) },
-                    modifier = Modifier.weight(1f)
-                )
-                AccesoDescubre(
-                    label = "Postres del mundo",
-                    icon = Icons.Default.Public,
-                    onClick = { viewModel.navigateTo(Screen.PostresMundo) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            AccesoDescubre(
+                label = "Postres del mundo",
+                icon = Icons.Default.Public,
+                onClick = { viewModel.navigateTo(Screen.PostresMundo) },
+                modifier = Modifier.fillMaxWidth()
+            )
 
             destacada?.let { receta ->
                 Text("Receta destacada", style = MaterialTheme.typography.titleLarge)
@@ -186,7 +179,8 @@ fun RecetasScreen(
     coleccionesViewModel: ColeccionesViewModel,
     onBack: () -> Unit
 ) {
-    val recetas = recetasViewModel.uiState.collectAsState().value.recetas
+    val estadoRecetas by recetasViewModel.uiState.collectAsState()
+    val recetas = estadoRecetas.recetas
     val guardadasIds = coleccionesViewModel.uiState.collectAsState().value.recetasGuardadasIds
     var mostrarBusqueda by rememberSaveable { mutableStateOf(false) }
     var busqueda by rememberSaveable { mutableStateOf("") }
@@ -225,7 +219,10 @@ fun RecetasScreen(
             }
             item {
                 Button(
-                    onClick = { viewModel.navigateTo(Screen.CrearReceta) },
+                    onClick = {
+                        recetasViewModel.limpiarSiEsEdicion()
+                        viewModel.navigateTo(Screen.CrearReceta)
+                    },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null)
@@ -251,8 +248,24 @@ fun RecetasScreen(
                     }
                 )
             }
-            if (recetasFiltradas.isEmpty()) {
-                item {
+            when {
+                estadoRecetas.cargando && recetas.isEmpty() -> item {
+                    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                }
+                estadoRecetas.error != null && recetas.isEmpty() -> item {
+                    EstadoError(
+                        mensaje = estadoRecetas.error.orEmpty(),
+                        onReintentar = { recetasViewModel.cargarRecetas() },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                recetas.isEmpty() -> item {
+                    Text("Todavía no hay recetas", style = MaterialTheme.typography.titleMedium)
+                    Text("Sé el primero en subir una con \"Añadir receta\".")
+                }
+                recetasFiltradas.isEmpty() -> item {
                     Text("Sin recetas para mostrar", style = MaterialTheme.typography.titleMedium)
                     Text("Prueba otra categoría o término de búsqueda.")
                 }
@@ -282,7 +295,7 @@ private fun TarjetaReceta(
         titulo = receta.titulo,
         detalle = if (receta.esOficialMartini) "Receta oficial Master Martini" else receta.autor,
         imagenRes = receta.imagenRes,
-        imagenUri = receta.imagenUri,
+        imagenModelo = receta.imagenUrl,
         onClick = onClick,
         modifier = modifier,
         sobreImagen = {
@@ -307,7 +320,8 @@ internal fun TarjetaVistaReceta(
     titulo: String,
     detalle: String,
     imagenRes: Int,
-    imagenUri: Uri?,
+    /** Lo que se le pasa a Coil: `Uri` local o URL de ms-recetas; null = solo [imagenRes]. */
+    imagenModelo: Any?,
     onClick: () -> Unit,
     modifier: Modifier,
     sobreImagen: @Composable BoxScope.() -> Unit = {},
@@ -316,9 +330,9 @@ internal fun TarjetaVistaReceta(
     Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
         Box(modifier = modifier) {
             val imagenLocal = painterResource(id = imagenRes)
-            if (imagenUri != null) {
+            if (imagenModelo != null) {
                 AsyncImage(
-                    model = imagenUri,
+                    model = imagenModelo,
                     contentDescription = null,
                     placeholder = imagenLocal,
                     error = imagenLocal,

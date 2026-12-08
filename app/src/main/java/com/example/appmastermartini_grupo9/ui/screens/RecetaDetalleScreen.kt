@@ -1,5 +1,6 @@
 package com.example.appmastermartini_grupo9.ui.screens
 
+import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
@@ -42,6 +44,7 @@ import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -71,6 +74,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import com.example.appmastermartini_grupo9.repository.AUTOR_MARTINI
+import com.example.appmastermartini_grupo9.ui.components.EstadoError
 import com.example.appmastermartini_grupo9.R
 import com.example.appmastermartini_grupo9.navigation.Screen
 import com.example.appmastermartini_grupo9.ui.components.MartiniVideoPlayer
@@ -93,19 +98,30 @@ fun RecetaDetalleScreen(
     comunidadViewModel: ComunidadViewModel = viewModel(),
     onBack: () -> Unit = { viewModel.navigateBack() }
 ) {
-    val recetas = recetasViewModel.uiState.collectAsState().value.recetas
+    val estadoRecetas by recetasViewModel.uiState.collectAsState()
+    val recetas = estadoRecetas.recetas
     val guardadasIds = coleccionesViewModel.uiState.collectAsState().value.recetasGuardadasIds
     val publicaciones = comunidadViewModel.uiState.collectAsState().value.publicaciones
     val nombreUsuarioActual by viewModel.nombreUsuario.collectAsState()
     val rol by viewModel.rol.collectAsState()
 
-    val receta = recetas.find { it.id == recetaId } ?: recetas.firstOrNull() ?: return
+    val receta = recetas.find { it.id == recetaId }
+    if (receta == null) {
+        RecetaNoDisponible(
+            cargando = estadoRecetas.cargando,
+            error = estadoRecetas.error,
+            onReintentar = { recetasViewModel.cargarRecetas() },
+            onBack = onBack
+        )
+        return
+    }
     val esGuardada = guardadasIds.contains(receta.id)
     val hiloAsociado = publicaciones.find { it.recetaOficialId == receta.id }
     val listaComentarios = hiloAsociado?.comentarios ?: emptyList()
     var nuevoComentarioTexto by remember { mutableStateOf("") }
     var confirmarEliminarReceta by remember { mutableStateOf(false) }
-    val puedeEliminarReceta = rol.puedeEliminarReceta(receta.esPropiaUsuario)
+    val puedeEliminarReceta = estadoRecetas.puedeEliminar(receta)
+    val puedeEditarReceta = estadoRecetas.puedeEditar(receta)
 
     if (confirmarEliminarReceta) {
         AlertDialog(
@@ -120,7 +136,7 @@ fun RecetaDetalleScreen(
             confirmButton = {
                 TextButton(onClick = {
                     confirmarEliminarReceta = false
-                    if (recetasViewModel.eliminarReceta(receta.id, rol)) {
+                    recetasViewModel.eliminarReceta(receta.id) {
                         coleccionesViewModel.olvidarReceta(receta.id)
                         onBack()
                     }
@@ -138,7 +154,8 @@ fun RecetaDetalleScreen(
 
     val configuration = LocalConfiguration.current
     val screenHeight = configuration.screenHeightDp.dp
-    val tieneVideo = receta.videoRes != 0 || receta.videoUri != null
+    val videoUri = remember(receta.videoUrl) { receta.videoUrl?.let(Uri::parse) }
+    val tieneVideo = receta.videoRes != 0 || videoUri != null
 
     val ingredientesMarcados = remember(receta.id) { mutableStateListOf<Int>() }
 
@@ -157,16 +174,16 @@ fun RecetaDetalleScreen(
             if (tieneVideo) {
                 MartiniVideoPlayer(
                     videoRes = receta.videoRes,
-                    videoUri = receta.videoUri,
+                    videoUri = videoUri,
                     autoPlay = true,
                     initialMuted = false,
                     contentDescription = receta.titulo,
                     altoMaximo = screenHeight * 0.75f,
                     modifier = Modifier.fillMaxWidth()
                 )
-            } else if (receta.imagenUri != null) {
+            } else if (receta.imagenUrl != null) {
                 AsyncImage(
-                    model = receta.imagenUri,
+                    model = receta.imagenUrl,
                     contentDescription = receta.titulo,
                     contentScale = ContentScale.Crop,
                     placeholder = painterResource(id = receta.imagenRes),
@@ -226,6 +243,27 @@ fun RecetaDetalleScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                if (puedeEditarReceta) {
+                    Surface(
+                        onClick = {
+                            if (recetasViewModel.editarReceta(receta.id)) {
+                                viewModel.navigateTo(Screen.CrearReceta)
+                            }
+                        },
+                        shape = CircleShape,
+                        color = Color.White.copy(alpha = 0.92f),
+                        modifier = Modifier.size(42.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = "Editar receta",
+                                tint = MartiniCharcoal,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
                 if (puedeEliminarReceta) {
                     Surface(
                         onClick = { confirmarEliminarReceta = true },
@@ -334,7 +372,7 @@ fun RecetaDetalleScreen(
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
-                                    text = "Master Martini Oficial",
+                                    text = if (receta.autor == AUTOR_MARTINI) AUTOR_MARTINI else "${receta.autor} · Oficial",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = FontWeight.SemiBold,
                                         letterSpacing = 0.sp
@@ -788,5 +826,30 @@ private fun RecipeMetricItem(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
         )
+    }
+}
+
+@Composable
+private fun RecetaNoDisponible(
+    cargando: Boolean,
+    error: String?,
+    onReintentar: () -> Unit,
+    onBack: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        when {
+            cargando -> CircularProgressIndicator()
+            error != null -> EstadoError(mensaje = error, onReintentar = onReintentar)
+            else -> Text("Esta receta ya no está disponible", style = MaterialTheme.typography.titleMedium)
+        }
+        TextButton(onClick = onBack) { Text("Volver") }
     }
 }
