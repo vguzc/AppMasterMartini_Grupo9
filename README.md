@@ -60,7 +60,8 @@ El flujo de trabajo, las historias de usuario y la distribución de tareas se ge
 * Catálogo de cursos gastronómicos clasificados en módulos gratuitos y de especialización (*Academy Pro*).
 * Indicador visual de progreso porcentual por curso (`LinearProgressIndicator`).
 * Detalle de lecciones interactivas con marcado dinámico de clases completadas y persistencia en memoria.
-* **Crear y editar cursos desde la app (M24):** un **chef o admin** ve el botón *Crear curso* y la sección *Mis cursos* (el chef, los suyos; el admin, todos). El formulario pide título, resumen, descripción, especialidades, nivel, duración, precio (0 = gratis), insumo clave, portada (galería o cámara) y módulos con lecciones (título, duración, texto con `# Objetivo / # Insumos / # Paso a paso / # Errores comunes` y video MP4 opcional). La portada y los videos se suben primero a `POST /api/media` de ms-cursos (*Subiendo portada…*, *Subiendo video de la lección 1…*). Editar usa el mismo formulario precargado; eliminar pide confirmación y, si el curso tiene alumnos, muestra el 409 del servidor. Los cursos de Master Martini (semilla) solo los edita un admin. El quiz de un curso nuevo llega con M25.
+* **Crear y editar cursos desde la app (M24):** un **chef o admin** ve el botón *Crear curso* y la sección *Mis cursos* (el chef, los suyos; el admin, todos). El formulario pide título, resumen, descripción, especialidades, nivel, duración, precio (0 = gratis), insumo clave, portada (galería o cámara) y módulos con lecciones (título, duración, texto con `# Objetivo / # Insumos / # Paso a paso / # Errores comunes` y video MP4 opcional). La portada y los videos se suben primero a `POST /api/media` de ms-cursos (*Subiendo portada…*, *Subiendo video de la lección 1…*). Editar usa el mismo formulario precargado; eliminar pide confirmación y, si el curso tiene alumnos, muestra el 409 del servidor. Los cursos de Master Martini (semilla) solo los edita un admin.
+* **Quiz del curso (M25):** al final del formulario, la sección *Quiz final* permite agregar, escribir, ordenar (subir/bajar) y quitar preguntas de 4 opciones y marcar la correcta (3 a 20 preguntas). Es opcional: **un curso sin quiz termina, con certificado, al completar todas sus lecciones**. Cambiar el quiz no borra el progreso ni los certificados ya entregados; un curso que ya tiene quiz no puede quedarse sin él.
 
 ### 5. 💬 Comunidad & Foro Técnico de Pasteleros
 * Muro de conversación con hilos de respuestas continuas conectadas por una guía visual vertical (estilo Threads).
@@ -215,16 +216,17 @@ Guarda 15 recetas semilla: las 5 originales (ids 1–5) y, desde M22, las 10 que
 | DELETE | `/api/recetas/{id}` + cabecera `X-Usuario-Id` | Eliminar receta (autor o ADMIN) |
 
 ### Microservicio `ms-cursos` (puerto 8083)
-Guarda el catálogo de cursos (7 cursos en 2–3 módulos cada uno, 38 lecciones con objetivo, insumos Martini, paso a paso y errores comunes, y un quiz final de 5 preguntas por curso) y las inscripciones con su progreso, así el avance se mantiene al cerrar la app. Un curso se termina al completar todas sus lecciones **y aprobar el quiz (≥ 60%)**; la corrección se hace en el servidor. La app usa el id del usuario logueado (guardado en DataStore); un invitado ve el catálogo, pero para inscribirse se le pide iniciar sesión. Sin ms-cursos encendido, la pantalla de cursos muestra el error con "Reintentar".
+Guarda el catálogo de cursos (7 cursos en 2–3 módulos cada uno, 38 lecciones con objetivo, insumos Martini, paso a paso y errores comunes, y un quiz final de 5 preguntas por curso) y las inscripciones con su progreso, así el avance se mantiene al cerrar la app. Un curso se termina al completar todas sus lecciones **y aprobar el quiz (≥ 60%)** (un curso sin quiz, solo con las lecciones); la corrección se hace en el servidor. La app usa el id del usuario logueado (guardado en DataStore); un invitado ve el catálogo, pero para inscribirse se le pide iniciar sesión. Sin ms-cursos encendido, la pantalla de cursos muestra el error con "Reintentar".
 
 | Método | Endpoint | Uso |
 |---|---|---|
 | GET | `/api/cursos` · `/api/cursos/{id}` | Catálogo con lecciones / detalle de un curso |
 | POST | `/api/cursos` + cabecera `X-Usuario-Id` | Crear curso (solo CHEF o ADMIN) |
 | PUT · DELETE | `/api/cursos/{id}` + cabecera `X-Usuario-Id` | Editar o eliminar curso (autor o ADMIN; los cursos semilla solo ADMIN; DELETE da 409 si tiene inscripciones) |
+| GET · PUT | `/api/cursos/{id}/preguntas` + cabecera `X-Usuario-Id` | Leer (con la respuesta correcta) o reemplazar el quiz del curso (autor o ADMIN; 3 a 20 preguntas de 4 opciones) |
 | POST | `/api/cursos/{id}/inscripciones` `{"usuarioId":3}` | Inscribirse (201 / 404 curso / 409 ya inscrito) |
 | GET | `/api/inscripciones?usuarioId=3` | Cursos del usuario con su progreso |
-| PUT | `/api/inscripciones/{id}/lecciones/{leccionId}` | Marcar lección completada; con todas, se habilita el quiz |
+| PUT | `/api/inscripciones/{id}/lecciones/{leccionId}?usuarioNombre=...` | Marcar lección completada; con todas, se habilita el quiz (o, si el curso no tiene quiz, termina y emite el certificado) |
 | POST | `/api/inscripciones/{id}/quiz` `{"respuestas":[0,3,2,1,0],"usuarioNombre":"..."}` | Corrige el quiz (409 si faltan lecciones); al aprobar fija `fechaTermino` y emite el certificado |
 | GET | `/api/certificados?usuarioId=3` | Certificados del usuario ("Mis certificados" en el perfil) |
 | GET | `/api/certificados/{codigo}` | Verificación pública de un certificado (404 si el código no existe) |
