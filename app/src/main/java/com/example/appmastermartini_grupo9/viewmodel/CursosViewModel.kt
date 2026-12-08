@@ -6,6 +6,7 @@ import com.example.appmastermartini_grupo9.model.Certificado
 import com.example.appmastermartini_grupo9.model.CursoGastronomico
 import com.example.appmastermartini_grupo9.model.InscripcionCurso
 import com.example.appmastermartini_grupo9.model.QuizEnCurso
+import com.example.appmastermartini_grupo9.model.Rol
 import com.example.appmastermartini_grupo9.model.ValidadorQuiz
 import com.example.appmastermartini_grupo9.repository.CursoRepository
 import com.example.appmastermartini_grupo9.repository.CursoRepositoryRemoto
@@ -31,9 +32,24 @@ data class CursosUiState(
     val certificados: List<Certificado> = emptyList(),
     val cargandoCertificados: Boolean = false,
     val errorCertificados: String? = null,
-    val certificadoNuevo: Certificado? = null
+    val certificadoNuevo: Certificado? = null,
+    val rol: Rol = Rol.INVITADO
 ) {
     val inscritos: Set<Int> get() = inscripciones.keys
+
+    /** Botón "Crear curso" (M24): CHEF o ADMIN con id de ms-usuarios. */
+    val puedeCrearCursos: Boolean get() = usuarioId != null && rol.puedeCrearCursos
+
+    /** "Mis cursos": los que creó el chef; el ADMIN ve todos (puede editarlos todos). */
+    val misCursos: List<CursoGastronomico>
+        get() = when {
+            usuarioId == null || !rol.puedeCrearCursos -> emptyList()
+            rol == Rol.ADMIN -> cursos
+            else -> cursos.filter { it.autorId == usuarioId }
+        }
+
+    fun puedeEditar(curso: CursoGastronomico): Boolean =
+        usuarioId != null && rol.puedeEditarCurso(esPropio = curso.autorId != null && curso.autorId == usuarioId)
 }
 
 class CursosViewModel(
@@ -75,6 +91,10 @@ class CursosViewModel(
             cargarInscripciones(usuarioId)
             cargarCertificados()
         }
+    }
+
+    fun establecerRol(rol: Rol) {
+        _uiState.update { it.copy(rol = rol) }
     }
 
     fun establecerNombre(nombre: String?) {

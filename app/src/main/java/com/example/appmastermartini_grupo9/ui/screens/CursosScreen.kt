@@ -1,5 +1,6 @@
 package com.example.appmastermartini_grupo9.ui.screens
 
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -11,7 +12,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -44,7 +44,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.StarHalf
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Inventory2
@@ -65,6 +68,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -80,6 +84,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -92,7 +97,6 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -106,11 +110,13 @@ import com.example.appmastermartini_grupo9.model.EspecialidadCurso
 import com.example.appmastermartini_grupo9.model.InscripcionCurso
 import com.example.appmastermartini_grupo9.model.LeccionCurso
 import com.example.appmastermartini_grupo9.model.QuizEnCurso
+import com.example.appmastermartini_grupo9.model.Rol
 import com.example.appmastermartini_grupo9.model.ValidadorQuiz
 import com.example.appmastermartini_grupo9.model.bloquesLeccion
 import com.example.appmastermartini_grupo9.navigation.Screen
 import com.example.appmastermartini_grupo9.ui.components.MartiniTopHeader
 import com.example.appmastermartini_grupo9.ui.components.MartiniVideoPlayer
+import com.example.appmastermartini_grupo9.ui.components.PortadaCurso
 import com.example.appmastermartini_grupo9.ui.theme.MartiniGoldAccent
 import com.example.appmastermartini_grupo9.ui.theme.MartiniWhite
 import com.example.appmastermartini_grupo9.viewmodel.CursosViewModel
@@ -122,7 +128,11 @@ import java.util.Locale
 @Composable
 fun CursosScreen(
     mainViewModel: MainViewModel = viewModel(),
-    cursosViewModel: CursosViewModel = viewModel()
+    cursosViewModel: CursosViewModel = viewModel(),
+    onCrearCurso: () -> Unit = {},
+    onEditarCurso: (Int) -> Unit = {},
+    onEliminarCurso: (CursoGastronomico) -> Unit = {},
+    eliminandoCursoId: Int? = null
 ) {
     val estado by cursosViewModel.uiState.collectAsState()
     val cursos = estado.cursos
@@ -235,6 +245,14 @@ fun CursosScreen(
             especialidad = especialidad,
             onEspecialidad = { especialidad = it },
             onBack = { mainViewModel.navigateBack() },
+            puedeCrearCursos = estado.puedeCrearCursos,
+            esAdmin = estado.rol == Rol.ADMIN,
+            misCursos = estado.misCursos,
+            puedeEditar = { estado.puedeEditar(it) },
+            eliminandoCursoId = eliminandoCursoId,
+            onCrearCurso = onCrearCurso,
+            onEditarCurso = { onEditarCurso(it.id) },
+            onEliminarCurso = onEliminarCurso,
             onAbrir = { cursoId = it.id },
             onContinuar = { cursoEnProgreso ->
                 cursoId = cursoEnProgreso.id
@@ -258,9 +276,41 @@ private fun CatalogoCursos(
     especialidad: EspecialidadCurso?,
     onEspecialidad: (EspecialidadCurso?) -> Unit,
     onBack: () -> Unit,
+    puedeCrearCursos: Boolean,
+    esAdmin: Boolean,
+    misCursos: List<CursoGastronomico>,
+    puedeEditar: (CursoGastronomico) -> Boolean,
+    eliminandoCursoId: Int?,
+    onCrearCurso: () -> Unit,
+    onEditarCurso: (CursoGastronomico) -> Unit,
+    onEliminarCurso: (CursoGastronomico) -> Unit,
     onAbrir: (CursoGastronomico) -> Unit,
     onContinuar: (CursoGastronomico) -> Unit
 ) {
+    var porEliminar by remember { mutableStateOf<CursoGastronomico?>(null) }
+    porEliminar?.let { curso ->
+        AlertDialog(
+            onDismissRequest = { porEliminar = null },
+            title = { Text("Eliminar curso") },
+            text = {
+                Text(
+                    "Se borrará «${curso.titulo}» con sus lecciones. " +
+                        "Si ya tiene alumnos inscritos, el servidor no permitirá eliminarlo."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onEliminarCurso(curso)
+                        porEliminar = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text("Eliminar") }
+            },
+            dismissButton = { TextButton(onClick = { porEliminar = null }) { Text("Cancelar") } }
+        )
+    }
+
     val cursosEnProgreso = cursos.filter { curso ->
         curso.id in inscritos && curso.lecciones.any { !it.completada }
     }
@@ -293,6 +343,43 @@ private fun CatalogoCursos(
                 color = MaterialTheme.colorScheme.secondary
             )
             Text("Aprende con los chefs de la marca", style = MaterialTheme.typography.headlineSmall)
+        }
+
+        if (puedeCrearCursos) {
+            Button(
+                onClick = onCrearCurso,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Crear curso")
+            }
+            TituloSeccion("Mis cursos")
+            if (esAdmin) {
+                Text(
+                    "Como administrador ves y puedes editar todos los cursos.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (misCursos.isEmpty()) {
+                Text(
+                    "Todavía no has creado cursos.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            misCursos.forEach { curso ->
+                FilaMiCurso(
+                    curso = curso,
+                    editable = puedeEditar(curso),
+                    eliminando = eliminandoCursoId == curso.id,
+                    onAbrir = { onAbrir(curso) },
+                    onEditar = { onEditarCurso(curso) },
+                    onEliminar = { porEliminar = curso }
+                )
+            }
         }
 
         if (cursosEnProgreso.isNotEmpty()) {
@@ -368,7 +455,7 @@ private fun TarjetaCurso(curso: CursoGastronomico, tieneAcceso: Boolean, onClick
             FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 DatoCurso(Icons.Default.SignalCellularAlt, curso.nivel)
                 DatoCurso(Icons.Default.Schedule, curso.duracion)
-                DatoCurso(Icons.AutoMirrored.Filled.MenuBook, "${curso.leccionesCount} lecciones")
+                DatoCurso(Icons.AutoMirrored.Filled.MenuBook, cantidad(curso.leccionesCount, "lección", "lecciones"))
             }
             if (tieneAcceso) {
                 Text(
@@ -384,6 +471,59 @@ private fun TarjetaCurso(curso: CursoGastronomico, tieneAcceso: Boolean, onClick
 }
 
 @Composable
+private fun FilaMiCurso(
+    curso: CursoGastronomico,
+    editable: Boolean,
+    eliminando: Boolean,
+    onAbrir: () -> Unit,
+    onEditar: () -> Unit,
+    onEliminar: () -> Unit
+) {
+    Card(
+        onClick = onAbrir,
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = colorFondoCurso(curso))
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            PortadaCurso(
+                curso.imagenUrl, curso.imagenRes,
+                Modifier.size(56.dp).clip(RoundedCornerShape(12.dp))
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(curso.titulo, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    cantidad(curso.lecciones.size, "lección", "lecciones") +
+                        " · ${curso.precioTexto}" +
+                        if (curso.autorId == null) " · Master Martini" else "",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (editable) {
+                IconButton(onClick = onEditar, enabled = !eliminando) {
+                    Icon(Icons.Default.Edit, contentDescription = "Editar ${curso.titulo}")
+                }
+                if (eliminando) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                } else {
+                    IconButton(onClick = onEliminar) {
+                        Icon(
+                            Icons.Default.Delete,
+                            contentDescription = "Eliminar ${curso.titulo}",
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun TarjetaEnProgreso(curso: CursoGastronomico, onContinuar: () -> Unit) {
     Card(
         onClick = onContinuar,
@@ -392,12 +532,7 @@ private fun TarjetaEnProgreso(curso: CursoGastronomico, onContinuar: () -> Unit)
         colors = CardDefaults.cardColors(containerColor = colorFondoCurso(curso))
     ) {
         Box {
-            Image(
-                painter = painterResource(curso.imagenRes),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().aspectRatio(21f / 9f)
-            )
+            PortadaCurso(curso.imagenUrl, curso.imagenRes, Modifier.fillMaxWidth().aspectRatio(21f / 9f))
             BadgeSiglas(curso, modifier = Modifier.align(Alignment.TopStart).padding(10.dp))
         }
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -472,8 +607,8 @@ private fun DetalleCurso(
                 FilaFicha(
                     Icons.Default.Schedule,
                     "Duración",
-                    "${curso.duracion} · ${curso.leccionesCount} lecciones" +
-                        if (curso.modulos.isNotEmpty()) " en ${curso.modulos.size} módulos" else ""
+                    "${curso.duracion} · ${cantidad(curso.leccionesCount, "lección", "lecciones")}" +
+                        if (curso.modulos.isNotEmpty()) " en ${cantidad(curso.modulos.size, "módulo", "módulos")}" else ""
                 )
                 FilaFicha(Icons.Default.Inventory2, "Insumo clave", curso.insumoClave)
             }
@@ -695,17 +830,18 @@ private fun PantallaLeccion(
     val ultimaYCompleta = !tieneSiguiente && curso.lecciones.all { it.completada }
 
     ColumnaCursos(scrollState = scroll) {
-        MartiniTopHeader(title = "Lección ${leccion.numero} de ${curso.lecciones.size}", onBackClick = onBack)
+        MartiniTopHeader(title = "Lección ${curso.lecciones.indexOf(leccion) + 1} de ${curso.lecciones.size}", onBackClick = onBack)
         Text(curso.titulo, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
         Text(leccion.titulo, style = MaterialTheme.typography.headlineSmall)
         DatoCurso(Icons.Default.Schedule, leccion.duracionTexto)
         ProgresoCurso(curso)
 
-        if (leccion.videoRes != 0 || leccion.videoUri != null) {
+        val videoUri = remember(leccion.videoUri, leccion.videoUrl) { leccion.videoUri ?: leccion.videoUrl?.let(Uri::parse) }
+        if (leccion.videoRes != 0 || videoUri != null) {
             MartiniVideoPlayer(
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)),
                 videoRes = leccion.videoRes,
-                videoUri = leccion.videoUri,
+                videoUri = videoUri,
                 autoPlay = false,
                 contentDescription = "Video de la lección",
                 onReproducir = { revisada = true }
@@ -976,12 +1112,7 @@ private fun TituloSeccion(texto: String) {
 @Composable
 private fun PortadaConBadges(curso: CursoGastronomico) {
     Box {
-        Image(
-            painter = painterResource(curso.imagenRes),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-        )
+        PortadaCurso(curso.imagenUrl, curso.imagenRes, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
         BadgeSiglas(curso, modifier = Modifier.align(Alignment.TopStart).padding(12.dp))
         BadgeOferta(curso, modifier = Modifier.align(Alignment.TopEnd).padding(12.dp))
     }
@@ -1089,7 +1220,7 @@ private fun ProgresoCurso(curso: CursoGastronomico) {
     )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            "$completadas de $total lecciones completadas",
+            "$completadas de ${cantidad(total, "lección completada", "lecciones completadas")}",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -1170,5 +1301,8 @@ private val marcasDiacriticas = Regex("\\p{M}+")
 
 private fun normalizarBusqueda(texto: String): String =
     Normalizer.normalize(texto, Normalizer.Form.NFD).replace(marcasDiacriticas, "").lowercase()
+
+/** "1 lección", "3 lecciones". */
+private fun cantidad(n: Int, singular: String, plural: String): String = "$n ${if (n == 1) singular else plural}"
 
 private fun formatoMiles(numero: Int): String = String.format(Locale.US, "%,d", numero).replace(',', '.')

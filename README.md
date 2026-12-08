@@ -60,6 +60,7 @@ El flujo de trabajo, las historias de usuario y la distribución de tareas se ge
 * Catálogo de cursos gastronómicos clasificados en módulos gratuitos y de especialización (*Academy Pro*).
 * Indicador visual de progreso porcentual por curso (`LinearProgressIndicator`).
 * Detalle de lecciones interactivas con marcado dinámico de clases completadas y persistencia en memoria.
+* **Crear y editar cursos desde la app (M24):** un **chef o admin** ve el botón *Crear curso* y la sección *Mis cursos* (el chef, los suyos; el admin, todos). El formulario pide título, resumen, descripción, especialidades, nivel, duración, precio (0 = gratis), insumo clave, portada (galería o cámara) y módulos con lecciones (título, duración, texto con `# Objetivo / # Insumos / # Paso a paso / # Errores comunes` y video MP4 opcional). La portada y los videos se suben primero a `POST /api/media` de ms-cursos (*Subiendo portada…*, *Subiendo video de la lección 1…*). Editar usa el mismo formulario precargado; eliminar pide confirmación y, si el curso tiene alumnos, muestra el 409 del servidor. Los cursos de Master Martini (semilla) solo los edita un admin. El quiz de un curso nuevo llega con M25.
 
 ### 5. 💬 Comunidad & Foro Técnico de Pasteleros
 * Muro de conversación con hilos de respuestas continuas conectadas por una guía visual vertical (estilo Threads).
@@ -142,10 +143,11 @@ app/src/main/java/com/example/appmastermartini_grupo9/
 │   ├── ProductRepository.kt       # Catálogo local de productos
 │   ├── ComunidadRepository.kt, ColeccionesRepository.kt
 │   │                              # Datos iniciales en memoria (implementaciones ...Local)
-│   └── CursoRepository.kt         # ms-cursos (CursoRepositoryRemoto + CursoMapper: DTO -> modelo)
+│   └── CursoRepository.kt         # ms-cursos (CursoRepositoryRemoto + CursoMapper: DTO -> modelo, MediaCurso: recurso del APK o URL /media)
 ├── ui/
 │   ├── components/  screens/  theme/
 │   ├── screens/CertificadosUi.kt  # Felicitación al terminar un curso, tarjeta del certificado y "Mis certificados"
+│   ├── screens/EditorCursoScreen.kt # Formulario Crear / Editar curso (chef y admin)
 │   └── utils/
 │       ├── ValidacionesChile.kt   # RUT (módulo 11), teléfono y correo
 │       └── CertificadoPdf.kt      # PDF del certificado (PdfDocument) y compartir vía FileProvider
@@ -157,6 +159,7 @@ app/src/main/java/com/example/appmastermartini_grupo9/
     ├── ConfiguracionViewModel.kt  # Preferencias, notificaciones y privacidad
     ├── AdministracionViewModel.kt # Panel de roles (solo ADMIN): listar cuentas y cambiar rol (ms-usuarios)
     ├── CursosViewModel.kt         # Cursos (ms-cursos): catálogo, inscripción, progreso, quiz final, certificados, membresía Pro
+    ├── EditorCursoViewModel.kt    # Crear, editar y eliminar cursos (sube portada y videos a /api/media)
     ├── AuthViewModel.kt           # Login / registro / cuenta (ms-usuarios)
     ├── RecuperarClaveViewModel.kt # Recuperar contraseña con código de 6 dígitos (ms-usuarios)
     ├── PostresViewModel.kt        # API externa
@@ -238,7 +241,7 @@ Guarda el catálogo de cursos (7 cursos en 2–3 módulos cada uno, 38 lecciones
 
 ## 🧪 Pruebas Unitarias (JUnit 4 + MockK + kotlinx-coroutines-test)
 
-**274 pruebas** (M23) **· 94,9% de cobertura de líneas en la lógica** (medida con 235 pruebas, antes de M19–M23; se vuelve a medir en el cierre) (paquetes `viewmodel`, `repository`, `model`, `ui/utils`; 98,6% sin `CertificadoPdf.kt`, que usa `PdfDocument` de Android y no corre en la JVM; `viewmodel` sola: 98,8%) **y 89% en la persistencia local** (paquete `data`, sin `data/remote`).
+**315 pruebas** (M24) **· 94,9% de cobertura de líneas en la lógica** (medida con 235 pruebas, antes de M19–M23; se vuelve a medir en el cierre) (paquetes `viewmodel`, `repository`, `model`, `ui/utils`; 98,6% sin `CertificadoPdf.kt`, que usa `PdfDocument` de Android y no corre en la JVM; `viewmodel` sola: 98,8%) **y 89% en la persistencia local** (paquete `data`, sin `data/remote`).
 
 | Archivo | Qué prueba | Qué se mockea |
 |---|---|---|
@@ -248,9 +251,11 @@ Guarda el catálogo de cursos (7 cursos en 2–3 módulos cada uno, 38 lecciones
 | `RecetasDescubreViewModelTest` | Carga, error y reintentar, vacío, recetas propias; publicar subiendo foto y video (y si falla la subida), portada del APK, editar conservando o quitando archivos, eliminar con y sin permiso, 403 como mensaje | `RecetaRepository`, `LectorArchivos` |
 | `AuthYPostresViewModelTest` | Login, registro (con región, comuna y dirección), PUT/DELETE de cuenta, búsqueda de postres | `UsuarioRepository`, `PostresRepository` |
 | `AdministracionViewModelTest` | Panel de roles: listar, cambio de rol con éxito y con 403, sin conexión, no llama al servidor si no es admin | `UsuarioRepository` |
-| `RolTest` | Permisos de los 4 roles, eliminar receta propia/ajena/oficial, conversión del texto del servidor | — |
-| `CursoRepositoryRemotoTest` | 200 (conversión DTO → modelo: precio, colores, imagen, módulos, video, preguntas), quiz 200/409 (con y sin certificado), certificados 200/500/sin conexión, 404, 409 y sin conexión | `CursoApiService` |
-| `CursosViewModelTest` | Carga/error/reintentar, invitado pide login, progreso del servidor, inscribir, comprar, completar (y terminar) curso, Pro | `CursoRepository` |
+| `RolTest` | Permisos de los 4 roles, eliminar receta propia/ajena/oficial, crear y editar cursos, conversión del texto del servidor | — |
+| `CursoRepositoryRemotoTest` | 200 (conversión DTO → modelo: precio, colores, imagen, módulos, video, preguntas; portada y video desde `/media`, orden por módulo, curso → borrador de edición), quiz 200/409 (con y sin certificado), certificados 200/500/sin conexión, crear/editar/eliminar con cabecera (403, 409), subida multipart, 404 y sin conexión | `CursoApiService` |
+| `CursosViewModelTest` | Carga/error/reintentar, invitado pide login, progreso del servidor, inscribir, comprar, completar (y terminar) curso, Pro, "Mis cursos" por rol | `CursoRepository` |
+| `EditorCursoViewModelTest` | Crear subiendo portada y video (y si falla la subida o el archivo no se lee), inválido, sin permiso, 403; editar precargado conservando o quitando archivos, chef sin permiso sobre semilla o ajeno, admin edita semilla; eliminar, 409, sin permiso | `CursoRepository`, `LectorArchivos` |
+| `ValidadorCursoTest` | Reglas del formulario de cursos, precio, plantilla vacía, limpieza del contenido, siglas y armado del request (numeración y datos que se conservan al editar) | — |
 | `CursosQuizViewModelTest` | Quiz bloqueado con lecciones pendientes, preguntas sin responder, aprobado (termina el curso), reprobado y reintentar, error del servidor | `CursoRepository` |
 | `CertificadosViewModelTest` | Carga de "Mis certificados", error y reintentar, felicitación al aprobar (con el nombre enviado), sin repetirla al volver a rendir, cerrar sesión | `CursoRepository` |
 | `CertificadoTest` | Fecha en español, horas en singular/plural y nombre seguro del PDF | — |

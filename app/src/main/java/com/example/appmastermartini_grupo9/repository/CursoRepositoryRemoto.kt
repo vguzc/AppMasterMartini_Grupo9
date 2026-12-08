@@ -2,8 +2,11 @@ package com.example.appmastermartini_grupo9.repository
 
 import com.example.appmastermartini_grupo9.data.remote.CursoApiService
 import com.example.appmastermartini_grupo9.data.remote.RetrofitClient
+import com.example.appmastermartini_grupo9.data.remote.dto.CursoDto
+import com.example.appmastermartini_grupo9.data.remote.dto.CursoRequest
 import com.example.appmastermartini_grupo9.data.remote.dto.InscripcionRequest
 import com.example.appmastermartini_grupo9.data.remote.dto.QuizRequest
+import com.example.appmastermartini_grupo9.model.ArchivoParaSubir
 import com.example.appmastermartini_grupo9.model.Certificado
 import com.example.appmastermartini_grupo9.model.CursoGastronomico
 import com.example.appmastermartini_grupo9.model.InscripcionCurso
@@ -30,4 +33,20 @@ class CursoRepositoryRemoto(
 
     override suspend fun obtenerCertificados(usuarioId: Long): Result<List<Certificado>> =
         llamadaSegura { api.certificadosDeUsuario(usuarioId) }.map { lista -> lista.map { it.aCertificado() } }
+
+    override suspend fun obtenerCurso(id: Int): Result<CursoDto> =
+        llamadaSegura { api.obtener(id.toLong()) }
+
+    override suspend fun crearCurso(request: CursoRequest, usuarioId: Long): Result<CursoGastronomico> =
+        llamadaSegura { api.crear(request, usuarioId) }.map { it.aCurso() }
+
+    override suspend fun actualizarCurso(id: Int, request: CursoRequest, usuarioId: Long): Result<CursoGastronomico> =
+        llamadaSegura { api.actualizar(id.toLong(), request, usuarioId) }.map { it.aCurso() }
+
+    override suspend fun eliminarCurso(id: Int, usuarioId: Long): Result<Unit> =
+        llamadaSinCuerpo { api.eliminar(id.toLong(), usuarioId) }
+
+    /** Misma parte multipart que ms-recetas (campo `archivo`, con el `Content-Type` del archivo). */
+    override suspend fun subirArchivo(archivo: ArchivoParaSubir, usuarioId: Long): Result<String> =
+        llamadaSegura { api.subirMedia(RecetaRepositoryRemoto.parteMultipart(archivo), usuarioId) }.map { it.url }
 }

@@ -61,6 +61,28 @@ class RolTest {
     }
 
     @Test
+    fun `crear cursos solo chef y admin`() {
+        assertEquals(listOf(Rol.CHEF, Rol.ADMIN), Rol.entries.filter { it.puedeCrearCursos })
+    }
+
+    @Test
+    fun `editar o eliminar curso - autor con sesion o admin`() {
+        val tabla = listOf(
+            Triple(Rol.INVITADO, true, false),
+            Triple(Rol.INVITADO, false, false),
+            Triple(Rol.CLIENTE, true, true),
+            Triple(Rol.CLIENTE, false, false),
+            Triple(Rol.CHEF, true, true),
+            Triple(Rol.CHEF, false, false),
+            Triple(Rol.ADMIN, true, true),
+            Triple(Rol.ADMIN, false, true)
+        )
+        tabla.forEach { (rol, propio, esperado) ->
+            assertEquals("curso $rol propio=$propio", esperado, rol.puedeEditarCurso(propio))
+        }
+    }
+
+    @Test
     fun `desde texto del servidor`() {
         assertEquals(Rol.CLIENTE, Rol.desdeTexto("CLIENTE"))
         assertEquals(Rol.CHEF, Rol.desdeTexto("chef"))

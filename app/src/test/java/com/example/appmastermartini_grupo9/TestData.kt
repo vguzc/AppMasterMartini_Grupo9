@@ -1,8 +1,10 @@
 package com.example.appmastermartini_grupo9
 
 import com.example.appmastermartini_grupo9.data.remote.dto.CursoDto
+import com.example.appmastermartini_grupo9.data.remote.dto.CursoRequest
 import com.example.appmastermartini_grupo9.data.remote.dto.InscripcionDto
 import com.example.appmastermartini_grupo9.data.remote.dto.LeccionDto
+import com.example.appmastermartini_grupo9.data.remote.dto.LeccionRequest
 import com.example.appmastermartini_grupo9.data.remote.dto.ModuloDto
 import com.example.appmastermartini_grupo9.data.remote.dto.PreguntaDto
 import com.example.appmastermartini_grupo9.data.remote.dto.PostreDto
@@ -92,6 +94,17 @@ object TestData {
             PreguntaDto(id = 12, numero = 2, enunciado = "¿Temperatura de trabajo?", opciones = listOf("24 °C", "31 °C")),
             PreguntaDto(id = 11, numero = 1, enunciado = "¿Qué forma cristalina?", opciones = listOf("IV", "V", "VI"))
         )
+    )
+
+    fun cursoRequest() = CursoRequest(
+        moduloNumero = 100,
+        titulo = "Entremets con Decor Up",
+        especialidades = listOf("PASTELERIA_VITRINA"),
+        nivel = "Básico",
+        resumen = "Montado estable y brillo",
+        precio = 4990,
+        modulos = listOf(ModuloDto(1, "Base")),
+        lecciones = listOf(LeccionRequest(numero = 1, titulo = "Bizcocho", contenido = "# Objetivo\nHornear", modulo = 1))
     )
 
     fun inscripcionDto(

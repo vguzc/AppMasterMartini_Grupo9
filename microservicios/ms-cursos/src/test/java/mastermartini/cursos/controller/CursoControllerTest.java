@@ -151,6 +151,57 @@ class CursoControllerTest {
     }
 
     @Test
+    void crearAceptaPortadaYVideoComoRecursoOComoMedia() throws Exception {
+        when(service.crear(any(CursoRequest.class), eq(2L))).thenReturn(respuestaEjemplo());
+        String[][] validos = {
+                { "curso_gelato_orasi", "video_don_saco_roto_1" },
+                { "/media/3f2a9c1e-0b7d-4e55-9a10-2b6c8d9e0f12.jpg", "/media/3f2a9c1e-0b7d-4e55-9a10-2b6c8d9e0f12.mp4" },
+                { "/media/abc.webp", "/media/abc.mp4" } };
+
+        for (String[] par : validos) {
+            String json = conMedia(par[0], par[1]);
+            mockMvc.perform(post("/api/cursos").header(USUARIO, "2").contentType(MediaType.APPLICATION_JSON).content(json))
+                    .andExpect(status().isCreated());
+        }
+        mockMvc.perform(post("/api/cursos").header(USUARIO, "2").contentType(MediaType.APPLICATION_JSON).content(JSON_VALIDO))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void crearConPortadaOVideoInvalidoDevuelve400() throws Exception {
+        String[][] invalidos = {
+                { "http://10.0.2.2:8083/media/abc.jpg", "http://10.0.2.2:8083/media/abc.mp4" },
+                { "/media/abc.mp4", "/media/abc.jpg" },
+                { "/media/../secreto.jpg", "/media/../secreto.mp4" },
+                { "", "" },
+                { "Curso Nuevo", "/media/abc.mov" } };
+
+        for (String[] par : invalidos) {
+            mockMvc.perform(post("/api/cursos").header(USUARIO, "2").contentType(MediaType.APPLICATION_JSON)
+                            .content(conMedia(par[0], par[1])))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errores.imagen").exists())
+                    .andExpect(jsonPath("$.errores['lecciones[0].video']").exists());
+        }
+        verify(service, never()).crear(any(), any());
+    }
+
+    @Test
+    void actualizarConVideoInvalidoDevuelve400() throws Exception {
+        mockMvc.perform(put("/api/cursos/1").header(USUARIO, "2").contentType(MediaType.APPLICATION_JSON)
+                        .content(conMedia("/media/abc.png", "https://youtube.com/x")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores['lecciones[0].video']").exists());
+        verify(service, never()).actualizar(any(), any(), any());
+    }
+
+    private static String conMedia(String imagen, String video) {
+        return JSON_VALIDO
+                .replace("\"precio\":4990", "\"precio\":4990,\"imagen\":\"" + imagen + "\"")
+                .replace("\"duracionTexto\":\"12 mins\"", "\"duracionTexto\":\"12 mins\",\"video\":\"" + video + "\"");
+    }
+
+    @Test
     void crearSinLeccionesDevuelve400() throws Exception {
         String sinLecciones = JSON_VALIDO.replaceAll("\"lecciones\":\\[.*\\]", "\"lecciones\":[]");
 

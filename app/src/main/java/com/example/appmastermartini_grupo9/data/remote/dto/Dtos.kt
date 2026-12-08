@@ -129,6 +129,8 @@ data class CursoDto(
     val colorBadge: String? = null,
     val colorFondoCard: String? = null,
     val descuentoBadge: String? = null,
+    /** null = curso de Master Martini (solo ADMIN lo edita, M17). */
+    val autorId: Long? = null,
     val leccionesCount: Int = 0,
     val lecciones: List<LeccionDto> = emptyList(),
     val modulos: List<ModuloDto> = emptyList(),
@@ -138,6 +140,43 @@ data class CursoDto(
 data class ModuloDto(
     val numero: Int,
     val titulo: String
+)
+
+/**
+ * Cuerpo de `POST`/`PUT /api/cursos` (M24). [imagen] y [LeccionRequest.video] son el nombre de un
+ * recurso del APK o el camino `/media/…` que devolvió `POST /api/media`; null = sin archivo.
+ * [chef] va null: el servidor usa el nombre del autor al crear y conserva el actual al editar.
+ */
+data class CursoRequest(
+    val moduloNumero: Int,
+    val titulo: String,
+    val especialidades: List<String>,
+    val nivel: String,
+    val chef: String? = null,
+    val duracion: String? = null,
+    val insumoClave: String? = null,
+    val resumen: String,
+    val descripcionDetallada: String? = null,
+    val imagen: String? = null,
+    val precio: Int,
+    val precioOriginal: Int? = null,
+    val rating: Double? = null,
+    val reviewsCount: Int? = null,
+    val siglasBadge: String? = null,
+    val colorBadge: String? = null,
+    val colorFondoCard: String? = null,
+    val descuentoBadge: String? = null,
+    val modulos: List<ModuloDto>,
+    val lecciones: List<LeccionRequest>
+)
+
+data class LeccionRequest(
+    val numero: Int,
+    val titulo: String,
+    val duracionTexto: String? = null,
+    val contenido: String? = null,
+    val modulo: Int,
+    val video: String? = null
 )
 
 data class PreguntaDto(

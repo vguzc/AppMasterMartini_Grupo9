@@ -1,5 +1,8 @@
 package com.example.appmastermartini_grupo9.repository
 
+import com.example.appmastermartini_grupo9.data.remote.dto.CursoDto
+import com.example.appmastermartini_grupo9.data.remote.dto.CursoRequest
+import com.example.appmastermartini_grupo9.model.ArchivoParaSubir
 import com.example.appmastermartini_grupo9.model.Certificado
 import com.example.appmastermartini_grupo9.model.CursoGastronomico
 import com.example.appmastermartini_grupo9.model.InscripcionCurso
@@ -12,4 +15,15 @@ interface CursoRepository {
     suspend fun completarLeccion(inscripcionId: Long, leccionId: Int): Result<InscripcionCurso>
     suspend fun enviarQuiz(inscripcionId: Long, respuestas: List<Int>, usuarioNombre: String? = null): Result<ResultadoQuiz>
     suspend fun obtenerCertificados(usuarioId: Long): Result<List<Certificado>>
+
+    // ---- Escritura de cursos (M24): todas mandan X-Usuario-Id ----
+
+    /** El curso tal como lo guarda ms-cursos (para precargar el formulario de edición). */
+    suspend fun obtenerCurso(id: Int): Result<CursoDto>
+    suspend fun crearCurso(request: CursoRequest, usuarioId: Long): Result<CursoGastronomico>
+    suspend fun actualizarCurso(id: Int, request: CursoRequest, usuarioId: Long): Result<CursoGastronomico>
+    suspend fun eliminarCurso(id: Int, usuarioId: Long): Result<Unit>
+
+    /** Sube una portada o un video a `POST /api/media` de ms-cursos; devuelve el camino `/media/…`. */
+    suspend fun subirArchivo(archivo: ArchivoParaSubir, usuarioId: Long): Result<String>
 }

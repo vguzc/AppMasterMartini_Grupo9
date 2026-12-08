@@ -23,6 +23,15 @@ enum class Rol(val etiqueta: String) {
 
     val puedeEliminarComentariosAjenos: Boolean get() = puedeModerar
 
+    /** Crear cursos: CHEF o ADMIN (M17). */
+    val puedeCrearCursos: Boolean get() = this == CHEF || this == ADMIN
+
+    /**
+     * Editar o eliminar un curso: su autor o un ADMIN, como ms-cursos (M17). Un curso sin autor
+     * (semilla de Master Martini) nunca es propio: solo el ADMIN.
+     */
+    fun puedeEditarCurso(esPropio: Boolean): Boolean = (esPropio && this != INVITADO) || this == ADMIN
+
     companion object {
         val asignables: List<Rol> = listOf(CLIENTE, CHEF, ADMIN)
 

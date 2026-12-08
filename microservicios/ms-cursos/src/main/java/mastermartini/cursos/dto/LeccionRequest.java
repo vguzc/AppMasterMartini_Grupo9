@@ -3,6 +3,7 @@ package mastermartini.cursos.dto;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -31,6 +32,9 @@ public class LeccionRequest {
     @Min(value = 1, message = "El módulo de la lección debe ser al menos 1")
     private Integer modulo;
 
-    @Size(max = 100, message = "El nombre del video no puede superar 100 caracteres")
+    /** Opcional (M24): nombre de recurso del APK ({@code R.raw}) o camino /media/….mp4 de un video subido. */
+    @Size(max = 100, message = "El video no puede superar 100 caracteres")
+    @Pattern(regexp = CursoRequest.RECURSO + "|" + CursoRequest.MEDIA + "mp4",
+            message = "El video debe ser el nombre de un recurso de la app o un camino /media/<archivo>.mp4")
     private String video;
 }
