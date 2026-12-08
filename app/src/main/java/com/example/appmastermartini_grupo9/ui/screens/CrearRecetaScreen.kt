@@ -504,7 +504,6 @@ fun CrearRecetaScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(190.dp)
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(Color.Black)
                         ) {
@@ -513,7 +512,8 @@ fun CrearRecetaScreen(
                                 autoPlay = true,
                                 initialMuted = true,
                                 contentDescription = "Video seleccionado",
-                                modifier = Modifier.fillMaxSize()
+                                altoMaximo = 320.dp,
+                                modifier = Modifier.fillMaxWidth()
                             )
 
                             Surface(
