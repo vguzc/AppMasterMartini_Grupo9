@@ -85,6 +85,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
@@ -701,7 +702,7 @@ private fun PantallaLeccion(
 
         if (leccion.videoRes != 0 || leccion.videoUri != null) {
             MartiniVideoPlayer(
-                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)),
                 videoRes = leccion.videoRes,
                 videoUri = leccion.videoUri,
                 autoPlay = false,

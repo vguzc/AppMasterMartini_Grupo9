@@ -24,7 +24,7 @@ Una tarea por sesión de agente. Una tarea puede empezar cuando todas sus depend
 | [x] | [M18 — La app respeta los permisos de recetas](M18-roles-recetario-app.md) | IE3.1.1 | M16 |
 | [x] | [M19 — Región y comuna desde una lista](M19-region-comuna.md) | IE3.1.1 | — |
 | [x] | [M20 — Subida de fotos y videos](M20-subida-archivos.md) | IE3.1.2 | — |
-| [ ] | [M21 — Videos verticales, horizontales y pantalla completa](M21-reproductor-video.md) | IE2.4.1 | — |
+| [x] | [M21 — Videos verticales, horizontales y pantalla completa](M21-reproductor-video.md) | IE2.4.1 | — |
 | [x] | [M22 — ms-recetas con foto, video y las recetas de la app](M22-recetas-backend-multimedia.md) | IE3.1.2 | M16, M20 |
 | [ ] | [M23 — Una sola sección de recetas en la app](M23-recetas-unificadas-app.md) | IE3.1.1 | M18, M21, M22 |
 | [ ] | [M24 — Crear y editar cursos desde la app](M24-crear-cursos-app.md) | IE3.1.1 | M17, M20, M21 |
